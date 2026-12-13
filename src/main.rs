@@ -37,7 +37,10 @@ fn main() -> glib::ExitCode {
         theme::set_options(p.system_accent, p.reduce_transparency);
         install_actions(app);
         // Temporary shared clips from an earlier run go.
-        std::thread::spawn(|| data::clips::cleanup(false));
+        std::thread::spawn(|| {
+            data::clips::cleanup(false);
+            notify::clean_pictures(false);
+        });
     });
     app.connect_activate(|app| activate(app, !BACKGROUND.swap(false, Ordering::SeqCst)));
     let mut args: Vec<String> = std::env::args().collect();

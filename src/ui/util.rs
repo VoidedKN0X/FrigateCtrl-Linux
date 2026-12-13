@@ -505,9 +505,45 @@ pub fn ask_text(heading: &str, body: Option<&str>, label: &str, initial: &str, p
     present(&d);
 }
 
-/// Seconds since 1970 as local date and time in a strftime pattern.
+const DAYS: [[&str; 7]; 4] = [
+    ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
+    ["maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag", "zondag"],
+    ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"],
+    ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"],
+];
+const DAYS_SHORT: [[&str; 7]; 4] = [
+    ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+    ["ma", "di", "wo", "do", "vr", "za", "zo"],
+    ["lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."],
+    ["Mo.", "Di.", "Mi.", "Do.", "Fr.", "Sa.", "So."],
+];
+const MONTHS: [[&str; 12]; 4] = [
+    ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
+    ["januari", "februari", "maart", "april", "mei", "juni", "juli", "augustus", "september", "oktober", "november", "december"],
+    ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"],
+    ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"],
+];
+const MONTHS_SHORT: [[&str; 12]; 4] = [
+    ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+    ["jan", "feb", "mrt", "apr", "mei", "jun", "jul", "aug", "sep", "okt", "nov", "dec"],
+    ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."],
+    ["Jan.", "Feb.", "März", "Apr.", "Mai", "Juni", "Juli", "Aug.", "Sept.", "Okt.", "Nov.", "Dez."],
+];
+
+/// Seconds since 1970 as local date and time in a strftime pattern, with day and month names in
+/// the app's language (the phone's C library may not have them).
 pub fn fmt_time(t0: f64, pattern: &str) -> String {
-    glib::DateTime::from_unix_local(t0.floor() as i64).ok().and_then(|d| d.format(pattern).ok()).map(|s| s.to_string()).unwrap_or_default()
+    let Ok(d) = glib::DateTime::from_unix_local(t0.floor() as i64) else { return String::new() };
+    let l = match crate::i18n::lang() {
+        "nl" => 1,
+        "fr" => 2,
+        "de" => 3,
+        _ => 0,
+    };
+    let wd = (d.day_of_week() - 1).clamp(0, 6) as usize;
+    let mo = (d.month() - 1).clamp(0, 11) as usize;
+    let p = pattern.replace("%A", DAYS[l][wd]).replace("%a", DAYS_SHORT[l][wd]).replace("%B", MONTHS[l][mo]).replace("%b", MONTHS_SHORT[l][mo]);
+    d.format(&p).map(|s| s.to_string()).unwrap_or_default()
 }
 
 pub fn now_f() -> f64 {

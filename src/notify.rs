@@ -273,8 +273,10 @@ pub fn post(n: &Note) {
     notif.set_body(Some(&text));
     let secret = secret();
     notif.set_default_action_and_target_value("app.open-review", Some(&(r.camera.clone(), r.start, r.id.clone(), secret.clone()).to_variant()));
-    match &n.picture {
-        Some(pic) => notif.set_icon(&gio::BytesIcon::new(&glib::Bytes::from(pic))),
+    // The snapshot goes to the notification server as a file (private to you, removed with the
+    // notification and at the latest a day later): Phosh shows pictures from a path.
+    match n.picture.as_ref().and_then(|pic| picture_file(&r.id, pic)) {
+        Some(path) => notif.set_icon(&gio::FileIcon::new(&gio::File::for_path(path))),
         None => notif.set_icon(&gio::ThemedIcon::new(crate::APP_ID)),
     }
     notif.set_category(Some(if r.is_alert() { "x-frigatectrl.alert" } else { "x-frigatectrl.detection" }));
@@ -301,6 +303,33 @@ pub fn post(n: &Note) {
     });
 }
 
+fn pictures_dir() -> PathBuf {
+    prefs::cache_dir().join("notify")
+}
+
+fn picture_file(review: &str, pic: &[u8]) -> Option<PathBuf> {
+    let dir = pictures_dir();
+    std::fs::create_dir_all(&dir).ok()?;
+    use std::os::unix::fs::PermissionsExt;
+    let _ = std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700));
+    let name: String = review.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '.').collect();
+    let path = dir.join(format!("{name}.img"));
+    std::fs::write(&path, pic).ok()?;
+    let _ = std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600));
+    Some(path)
+}
+
+/// Notification pictures older than a day go (all of them on logout, or with `all`).
+pub fn clean_pictures(all: bool) {
+    let Ok(rd) = std::fs::read_dir(pictures_dir()) else { return };
+    for e in rd.flatten() {
+        let old = e.metadata().ok().and_then(|m| m.modified().ok()).and_then(|m| m.elapsed().ok()).map(|d| d.as_secs() > 86400).unwrap_or(true);
+        if all || old {
+            let _ = std::fs::remove_file(e.path());
+        }
+    }
+}
+
 /// A short message in place of a notification, gone after a few seconds.
 fn note(id: &str, text: &str) {
     let Some(app) = app() else { return };
@@ -321,6 +350,8 @@ pub fn withdraw(review: &str) {
     if let Some(app) = app() {
         app.withdraw_notification(&notification_id(review));
     }
+    let name: String = review.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '.').collect();
+    let _ = std::fs::remove_file(pictures_dir().join(format!("{name}.img")));
 }
 
 fn review_id_ok(id: &str) -> bool {
@@ -433,6 +464,7 @@ pub fn sign_out() {
     }
     write_state(&State::default());
     prefs::set_autostart(false);
+    clean_pictures(true);
 }
 
 // ---------- ntfy ----------

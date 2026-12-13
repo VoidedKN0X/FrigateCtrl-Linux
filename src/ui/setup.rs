@@ -7,6 +7,7 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use adw::prelude::*;
+use gtk::glib;
 
 use crate::api::{self, tls};
 use crate::data::session;
@@ -129,10 +130,13 @@ pub fn page(win: &Window, editing: bool) -> adw::NavigationPage {
     let icon_box = gtk::Box::new(gtk::Orientation::Horizontal, 0);
     icon_box.add_css_class("setup-icon");
     icon_box.set_halign(gtk::Align::Start);
+    icon_box.set_valign(gtk::Align::Start);
+    icon_box.set_size_request(72, 72);
+    icon_box.set_vexpand(false);
     let icon = gtk::Image::from_icon_name("frigate-videocam-symbolic");
     icon.set_pixel_size(32);
     icon.set_hexpand(true);
-    icon.set_vexpand(true);
+    icon.set_valign(gtk::Align::Center);
     icon_box.append(&icon);
     col.append(&icon_box);
     let lab = util::section_label(t("FRIGATE NVR · SIGN IN"));
@@ -223,6 +227,18 @@ pub fn page(win: &Window, editing: bool) -> adw::NavigationPage {
     pass.connect_activate(move |_| connect(&s3));
     let s4 = s.clone();
     url.connect_activate(move |_| connect(&s4));
+    // For checking sign-in on a device: FRIGATECTRL_SETUP="<address>|<user>|<password>|<self-signed 0/1>".
+    if let Ok(v) = std::env::var("FRIGATECTRL_SETUP") {
+        let parts: Vec<String> = v.split('|').map(str::to_string).collect();
+        if parts.len() == 4 {
+            s.url.set_text(&parts[0]);
+            s.user.set_text(&parts[1]);
+            s.pass.set_text(&parts[2]);
+            s.insecure.set_active(parts[3] == "1");
+            let s5 = s.clone();
+            glib::timeout_add_local_once(std::time::Duration::from_secs(2), move || connect(&s5));
+        }
+    }
 
     let clamp = adw::Clamp::builder().maximum_size(520).child(&col).build();
     let (p, h) = util::page(if editing { t("Server settings") } else { "FrigateCtrl" }, &util::scroll(&clamp));

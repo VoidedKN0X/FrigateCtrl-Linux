@@ -575,7 +575,9 @@ pub fn page(win: &Window, camera: &str, start_at: Option<f64>) -> adw::Navigatio
     let header = adw::HeaderBar::new();
     let tbox = util::vbox(2);
     tbox.append(&util::line(&session::pretty(camera), &["heading"]));
-    tbox.append(&util::line(&t("History").to_uppercase(), &["ctrl-label"]));
+    let hsub = util::label(&t("History").to_uppercase(), &["ctrl-label"]);
+    hsub.set_wrap(false);
+    tbox.append(&hsub);
     header.set_title_widget(Some(&tbox));
     let events_btn = util::square("view-list-symbolic", t("Events"));
     let eo = gtk::Overlay::new();

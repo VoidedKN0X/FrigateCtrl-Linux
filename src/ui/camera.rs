@@ -186,7 +186,8 @@ pub fn page(win: &Window, camera: &str) -> adw::NavigationPage {
     let sub_row = util::hbox(6);
     sub_row.set_halign(gtk::Align::Center);
     sub_row.append(&util::dot("accent-dot"));
-    let subtitle = util::line(&t("Live").to_uppercase(), &["ctrl-label", "accent"]);
+    let subtitle = util::label(&t("Live").to_uppercase(), &["ctrl-label", "accent"]);
+    subtitle.set_wrap(false);
     sub_row.append(&subtitle);
     tbox.append(&sub_row);
     header.set_title_widget(Some(&tbox));

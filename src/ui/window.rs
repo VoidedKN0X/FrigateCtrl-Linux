@@ -102,6 +102,19 @@ impl Window {
             w.watch();
             glib::ControlFlow::Continue
         });
+        // For checking prompts on a device: FRIGATECTRL_ANSWER=ok answers open dialogs with that response.
+        if let Ok(answer) = std::env::var("FRIGATECTRL_ANSWER") {
+            let w = this.clone();
+            glib::timeout_add_seconds_local(3, move || {
+                if let Some(d) = w.0.win.visible_dialog().and_downcast::<adw::AlertDialog>() {
+                    tracing::info!("answering {:?} with {answer}", d.heading());
+                    d.close_response();
+                    d.emit_by_name::<()>("response", &[&answer]);
+                    d.force_close();
+                }
+                glib::ControlFlow::Continue
+            });
+        }
         // Keep the app (and its checks) running with the window closed.
         std::mem::forget(app.hold());
         this
