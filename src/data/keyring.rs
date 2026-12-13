@@ -1,0 +1,48 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! Secrets in the phone's keyring (Secret Service, gnome-keyring): the Linux counterpart of the
+//! Android Keystore. Every item is tagged with the app id and a kind.
+
+use std::collections::HashMap;
+
+use tokio::sync::OnceCell;
+
+static KR: OnceCell<Option<oo7::Keyring>> = OnceCell::const_new();
+
+async fn keyring() -> Option<&'static oo7::Keyring> {
+    KR.get_or_init(|| async {
+        match oo7::Keyring::new().await {
+            Ok(k) => {
+                let _ = k.unlock().await;
+                Some(k)
+            }
+            Err(e) => {
+                tracing::warn!("keyring unavailable: {e}");
+                None
+            }
+        }
+    })
+    .await
+    .as_ref()
+}
+
+fn attrs(kind: &str) -> HashMap<&str, &str> {
+    HashMap::from([("application", "com.vknxworks.FrigateCtrl"), ("kind", kind)])
+}
+
+pub async fn get(kind: &str) -> Option<Vec<u8>> {
+    let kr = keyring().await?;
+    let items = kr.search_items(&attrs(kind)).await.ok()?;
+    let s = items.first()?.secret().await.ok()?;
+    Some(s.to_vec())
+}
+
+pub async fn set(kind: &str, label: &str, value: &[u8]) -> bool {
+    let Some(kr) = keyring().await else { return false };
+    kr.create_item(label, &attrs(kind), value.to_vec(), true).await.is_ok()
+}
+
+pub async fn delete(kind: &str) {
+    if let Some(kr) = keyring().await {
+        let _ = kr.delete(&attrs(kind)).await;
+    }
+}

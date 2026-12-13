@@ -1,0 +1,545 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! Building blocks the screens share (CtrlComponents.kt, SettingsKit.kt): loading, errors, actions
+//! with a toast, chips, cards, settings-style groups and the Ctrl series headers.
+
+use std::cell::Cell;
+use std::future::Future;
+use std::rc::Rc;
+
+use adw::prelude::*;
+use gtk::glib;
+
+use crate::i18n::t;
+use crate::rt;
+use crate::ui::window::Window;
+
+/// An error in words: what the server said, or why it couldn't be reached.
+pub fn err_text(e: &anyhow::Error) -> String {
+    if let Some(a) = e.downcast_ref::<crate::api::ApiError>() {
+        return a.message.clone();
+    }
+    let s = format!("{e:#}");
+    if s.is_empty() { t("Something went wrong").into() } else { s }
+}
+
+pub fn toast(text: &str) {
+    if let Some(w) = Window::current() {
+        w.toast(text);
+    }
+}
+
+pub fn label(text: &str, classes: &[&str]) -> gtk::Label {
+    let l = gtk::Label::new(Some(text));
+    l.set_xalign(0.0);
+    l.set_wrap(true);
+    l.set_wrap_mode(gtk::pango::WrapMode::WordChar);
+    for c in classes {
+        l.add_css_class(c);
+    }
+    l
+}
+
+/// One line, cut with "…" when too long.
+pub fn line(text: &str, classes: &[&str]) -> gtk::Label {
+    let l = label(text, classes);
+    l.set_wrap(false);
+    l.set_ellipsize(gtk::pango::EllipsizeMode::End);
+    l
+}
+
+pub fn vbox(spacing: i32) -> gtk::Box {
+    gtk::Box::new(gtk::Orientation::Vertical, spacing)
+}
+
+pub fn hbox(spacing: i32) -> gtk::Box {
+    gtk::Box::new(gtk::Orientation::Horizontal, spacing)
+}
+
+pub fn margins(w: &impl IsA<gtk::Widget>, top: i32, side: i32, bottom: i32) {
+    w.set_margin_top(top);
+    w.set_margin_bottom(bottom);
+    w.set_margin_start(side);
+    w.set_margin_end(side);
+}
+
+pub fn button(text: &str, classes: &[&str]) -> gtk::Button {
+    let b = gtk::Button::with_label(text);
+    for c in classes {
+        b.add_css_class(c);
+    }
+    b
+}
+
+pub fn icon_button(icon: &str, tooltip: &str) -> gtk::Button {
+    let b = gtk::Button::from_icon_name(icon);
+    b.set_tooltip_text(Some(tooltip));
+    b.add_css_class("flat");
+    b
+}
+
+/// A button with an icon before its label.
+pub fn icon_text_button(icon: &str, text: &str, classes: &[&str]) -> gtk::Button {
+    let b = gtk::Button::new();
+    b.set_child(Some(&adw::ButtonContent::builder().icon_name(icon).label(text).build()));
+    for c in classes {
+        b.add_css_class(c);
+    }
+    b
+}
+
+/// The square button the Ctrl apps use for page actions.
+pub fn square(icon: &str, tooltip: &str) -> gtk::Button {
+    let b = gtk::Button::from_icon_name(icon);
+    b.set_tooltip_text(Some(tooltip));
+    b.add_css_class("ctrl-square");
+    b
+}
+
+pub fn scroll(child: &impl IsA<gtk::Widget>) -> gtk::ScrolledWindow {
+    let s = gtk::ScrolledWindow::new();
+    s.set_hscrollbar_policy(gtk::PolicyType::Never);
+    s.set_vexpand(true);
+    s.set_child(Some(child));
+    s
+}
+
+pub fn clamp(child: &impl IsA<gtk::Widget>) -> adw::Clamp {
+    adw::Clamp::builder().maximum_size(760).tightening_threshold(600).child(child).build()
+}
+
+/// A page with a header bar (back button included) and `child` under it.
+pub fn page(title: &str, child: &impl IsA<gtk::Widget>) -> (adw::NavigationPage, adw::HeaderBar) {
+    let header = adw::HeaderBar::new();
+    let tv = adw::ToolbarView::new();
+    tv.add_top_bar(&header);
+    tv.set_content(Some(child));
+    (adw::NavigationPage::builder().title(title).child(&tv).build(), header)
+}
+
+pub fn spinner() -> gtk::Widget {
+    let s = adw::Spinner::new();
+    s.set_size_request(40, 40);
+    s.set_halign(gtk::Align::Center);
+    s.set_valign(gtk::Align::Center);
+    s.set_vexpand(true);
+    s.set_margin_top(24);
+    s.set_margin_bottom(24);
+    s.upcast()
+}
+
+pub fn error_box(msg: &str, retry: Option<Rc<dyn Fn()>>) -> gtk::Widget {
+    let b = vbox(12);
+    b.set_valign(gtk::Align::Center);
+    b.set_vexpand(true);
+    b.set_margin_start(32);
+    b.set_margin_end(32);
+    b.set_margin_top(32);
+    b.set_margin_bottom(32);
+    let i = gtk::Image::from_icon_name("network-offline-symbolic");
+    i.set_pixel_size(48);
+    i.add_css_class("dim-label");
+    b.append(&i);
+    let l = gtk::Label::new(Some(msg));
+    l.set_wrap(true);
+    l.set_justify(gtk::Justification::Center);
+    l.add_css_class("dim-label");
+    b.append(&l);
+    if let Some(r) = retry {
+        let btn = button(t("Try again"), &["suggested-action", "pill"]);
+        btn.set_halign(gtk::Align::Center);
+        btn.connect_clicked(move |_| r());
+        b.append(&btn);
+    }
+    b.upcast()
+}
+
+/// Runs a server action; shows `done` (or the error) as a toast, then `on_ok`.
+pub fn act<T, Fut>(done: Option<String>, fut: Fut, on_ok: impl FnOnce(T) + 'static)
+where
+    T: Send + 'static,
+    Fut: Future<Output = anyhow::Result<T>> + Send + 'static,
+{
+    rt::spawn_local(async move {
+        match rt::run(fut).await {
+            Ok(v) => {
+                on_ok(v);
+                if let Some(d) = done {
+                    toast(&d);
+                }
+            }
+            Err(e) => toast(&err_text(&e)),
+        }
+    });
+}
+
+/// A question with Cancel and one answer. `destructive` paints the answer red.
+pub fn confirm(heading: &str, body: Option<&str>, answer: &str, destructive: bool, then: impl Fn() + 'static) -> adw::AlertDialog {
+    let d = adw::AlertDialog::new(Some(heading), body);
+    d.add_responses(&[("cancel", t("Cancel")), ("ok", answer)]);
+    d.set_response_appearance("ok", if destructive { adw::ResponseAppearance::Destructive } else { adw::ResponseAppearance::Suggested });
+    d.set_default_response(Some("ok"));
+    d.set_close_response("cancel");
+    d.connect_response(None, move |_, r| {
+        if r == "ok" {
+            then();
+        }
+    });
+    if let Some(w) = Window::current() {
+        d.present(Some(w.widget()));
+    }
+    d
+}
+
+pub fn present(d: &impl IsA<adw::Dialog>) {
+    if let Some(w) = Window::current() {
+        d.present(Some(w.widget()));
+    }
+}
+
+/// Opens a web link (trailers, ratings, Radarr/Sonarr pages, play links): http and https only.
+pub fn open_url(url: &str) {
+    let u = url.trim();
+    let ok = url::Url::parse(u).map(|p| (p.scheme() == "http" || p.scheme() == "https") && p.host_str().is_some()).unwrap_or(false);
+    if !ok {
+        return;
+    }
+    crate::ui::lock::expect_return();
+    let parent = Window::current().map(|w| w.widget().clone().upcast::<gtk::Window>());
+    gtk::UriLauncher::new(u).launch(parent.as_ref(), gtk::gio::Cancellable::NONE, |_| {});
+}
+
+pub fn clickable(w: &impl IsA<gtk::Widget>, f: impl Fn() + 'static) {
+    let g = gtk::GestureClick::new();
+    g.connect_released(move |g, _, _, _| {
+        g.set_state(gtk::EventSequenceState::Claimed);
+        f();
+    });
+    w.add_controller(g);
+    w.set_cursor_from_name(Some("pointer"));
+}
+
+/// A horizontal row of something (posters, cards, logos) that scrolls sideways.
+pub fn hrow(items: &[gtk::Widget], spacing: i32) -> gtk::ScrolledWindow {
+    let b = hbox(spacing);
+    b.set_margin_start(20);
+    b.set_margin_end(20);
+    for i in items {
+        b.append(i);
+    }
+    let s = gtk::ScrolledWindow::new();
+    s.set_vscrollbar_policy(gtk::PolicyType::Never);
+    s.set_hscrollbar_policy(gtk::PolicyType::External);
+    s.set_propagate_natural_height(true);
+    s.set_child(Some(&b));
+    s
+}
+
+/// Loads more when a scrolled list nears its end.
+pub fn on_near_end(s: &gtk::ScrolledWindow, f: impl Fn() + 'static) {
+    let f = Rc::new(f);
+    let f2 = f.clone();
+    s.vadjustment().connect_value_changed(move |a| {
+        if a.value() + a.page_size() >= a.upper() - 600.0 {
+            f2();
+        }
+    });
+    s.connect_edge_reached(move |_, pos| {
+        if pos == gtk::PositionType::Bottom {
+            f();
+        }
+    });
+}
+
+/// Pull down at the top to refresh (the scroll overshoots the top edge).
+pub fn on_pull(s: &gtk::ScrolledWindow, f: impl Fn() + 'static) {
+    let last = Rc::new(Cell::new(0i64));
+    s.connect_edge_overshot(move |_, pos| {
+        let now = glib::monotonic_time();
+        if pos == gtk::PositionType::Top && now - last.get() > 1_500_000 {
+            last.set(now);
+            f();
+        }
+    });
+}
+
+/// A titled group of rows, as in the settings of every Ctrl app.
+pub fn group(title: Option<&str>) -> adw::PreferencesGroup {
+    let g = adw::PreferencesGroup::new();
+    if let Some(t) = title {
+        g.set_title(&glib::markup_escape_text(t));
+    }
+    g
+}
+
+/// A row that opens something: icon, title, subtitle, chevron.
+pub fn nav_row(icon: Option<&str>, title: &str, subtitle: Option<&str>, f: impl Fn() + 'static) -> adw::ActionRow {
+    let r = adw::ActionRow::builder().title(glib::markup_escape_text(title)).activatable(true).build();
+    if let Some(s) = subtitle {
+        r.set_subtitle(&glib::markup_escape_text(s));
+    }
+    if let Some(i) = icon {
+        r.add_prefix(&gtk::Image::from_icon_name(i));
+    }
+    r.add_suffix(&gtk::Image::from_icon_name("go-next-symbolic"));
+    r.connect_activated(move |_| f());
+    r
+}
+
+/// A row that only shows something.
+pub fn info_row(icon: Option<&str>, title: &str, subtitle: Option<&str>) -> adw::ActionRow {
+    let r = adw::ActionRow::builder().title(glib::markup_escape_text(title)).build();
+    if let Some(s) = subtitle {
+        r.set_subtitle(&glib::markup_escape_text(s));
+        r.set_subtitle_selectable(true);
+    }
+    if let Some(i) = icon {
+        r.add_prefix(&gtk::Image::from_icon_name(i));
+    }
+    r
+}
+
+pub fn switch_row(icon: Option<&str>, title: &str, subtitle: Option<&str>, on: bool, f: impl Fn(bool) + 'static) -> adw::SwitchRow {
+    let r = adw::SwitchRow::builder().title(glib::markup_escape_text(title)).active(on).build();
+    if let Some(s) = subtitle {
+        r.set_subtitle(&glib::markup_escape_text(s));
+    }
+    if let Some(i) = icon {
+        r.add_prefix(&gtk::Image::from_icon_name(i));
+    }
+    r.connect_active_notify(move |r| f(r.is_active()));
+    r
+}
+
+/// A row showing the current choice; picking another calls `f` with its position.
+pub fn choice_row(icon: Option<&str>, title: &str, options: &[&str], selected: u32, f: impl Fn(u32) + 'static) -> adw::ComboRow {
+    let r = adw::ComboRow::builder().title(glib::markup_escape_text(title)).model(&gtk::StringList::new(options)).selected(selected).build();
+    if let Some(i) = icon {
+        r.add_prefix(&gtk::Image::from_icon_name(i));
+    }
+    r.connect_selected_notify(move |r| f(r.selected()));
+    r
+}
+
+/// A labelled dropdown in a column (dialogs and sheets).
+pub fn labelled(title: &str, w: &impl IsA<gtk::Widget>) -> gtk::Box {
+    let b = vbox(4);
+    b.append(&label(title, &["caption-heading", "dim-label"]));
+    b.append(w);
+    b
+}
+
+/// A filter chip (a toggle button with the chip look).
+pub fn chip(text: &str, active: bool) -> gtk::ToggleButton {
+    let c = gtk::ToggleButton::with_label(text);
+    c.add_css_class("ctrl-chip");
+    c.set_active(active);
+    c
+}
+
+/// A row of chips that scrolls sideways.
+pub fn chip_row(chips: &[gtk::Widget]) -> gtk::ScrolledWindow {
+    let s = hrow(chips, 8);
+    s.set_margin_top(4);
+    s.set_margin_bottom(4);
+    s
+}
+
+/// Chips where exactly one is on: `f` gets the key picked.
+pub fn radio_chips(options: &[(&str, &str)], selected: &str, f: impl Fn(String) + 'static) -> Vec<gtk::Widget> {
+    let f = Rc::new(f);
+    let mut group: Option<gtk::ToggleButton> = None;
+    let mut out = vec![];
+    for (k, l) in options {
+        let c = chip(l, *k == selected);
+        if let Some(g) = &group {
+            c.set_group(Some(g));
+        } else {
+            group = Some(c.clone());
+        }
+        let (k, f) = (k.to_string(), f.clone());
+        c.connect_toggled(move |c| {
+            if c.is_active() {
+                f(k.clone());
+            }
+        });
+        out.push(c.upcast());
+    }
+    out
+}
+
+/// Copies text without it lingering in clipboard previews longer than needed.
+pub fn copy(text: &str) {
+    if let Some(d) = gtk::gdk::Display::default() {
+        d.clipboard().set_text(text);
+        toast(t("Copied"));
+    }
+}
+
+/// The mono, upper-case label of the Ctrl apps (section titles, small status lines).
+pub fn section_label(text: &str) -> gtk::Label {
+    let l = line(&text.to_uppercase(), &["ctrl-label"]);
+    l
+}
+
+/// A Ctrl card (22 px corners, surface colour, hairline border).
+pub fn card(spacing: i32) -> gtk::Box {
+    let b = vbox(spacing);
+    b.add_css_class("ctrl-card");
+    b
+}
+
+/// The square dot the Ctrl apps put before a status word.
+pub fn dot(class: &str) -> gtk::Box {
+    let d = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+    d.add_css_class("ctrl-dot");
+    d.add_css_class(class);
+    d.set_valign(gtk::Align::Center);
+    d
+}
+
+/// A mono chip drawn over video: light text on a dark scrim, with an optional square dot.
+pub fn overlay_chip(text: &str, dot_class: Option<&str>, pulse: bool) -> gtk::Box {
+    let b = hbox(7);
+    b.add_css_class("video-chip");
+    if let Some(c) = dot_class {
+        let d = dot(c);
+        if pulse {
+            d.add_css_class("pulse");
+        }
+        b.append(&d);
+    }
+    let l = gtk::Label::new(Some(text));
+    b.append(&l);
+    b.set_halign(gtk::Align::Start);
+    b.set_valign(gtk::Align::Start);
+    b
+}
+
+/// A square control drawn over video (dark scrim, light icon).
+pub fn video_button(icon: &str, tooltip: &str) -> gtk::Button {
+    let b = gtk::Button::from_icon_name(icon);
+    b.set_tooltip_text(Some(tooltip));
+    b.add_css_class("video-button");
+    b
+}
+
+/// The FRIGATE/CTRL wordmark of the Ctrl apps.
+pub fn wordmark() -> gtk::Box {
+    let b = hbox(0);
+    let a = gtk::Label::new(Some("FRIGATE"));
+    a.add_css_class("wordmark");
+    let c = gtk::Label::new(Some("/CTRL"));
+    c.add_css_class("wordmark");
+    c.add_css_class("wordmark-accent");
+    b.append(&a);
+    b.append(&c);
+    b
+}
+
+/// The hero card: a label, a big number or text, and a trailing label.
+pub fn hero(label: &str, trailing: &str, content: &impl IsA<gtk::Widget>) -> gtk::Box {
+    let b = vbox(6);
+    b.add_css_class("hero-card");
+    let top = hbox(8);
+    let l = section_label(label);
+    l.add_css_class("on-accent");
+    l.set_hexpand(true);
+    top.append(&l);
+    let tr = self::label(&trailing.to_uppercase(), &["ctrl-label"]);
+    tr.set_wrap(false);
+    top.append(&tr);
+    b.append(&top);
+    b.append(content);
+    b
+}
+
+/// A thin progress bar (determinate with a fraction, else pulsing).
+pub fn progress(fraction: Option<f64>) -> gtk::ProgressBar {
+    let p = gtk::ProgressBar::new();
+    p.add_css_class("ctrl-progress");
+    match fraction {
+        Some(f) => p.set_fraction(f.clamp(0.0, 1.0)),
+        None => {
+            p.pulse();
+            let w = p.downgrade();
+            glib::timeout_add_local(std::time::Duration::from_millis(120), move || match w.upgrade() {
+                Some(p) if p.is_visible() => {
+                    p.pulse();
+                    glib::ControlFlow::Continue
+                }
+                _ => glib::ControlFlow::Break,
+            });
+        }
+    }
+    p
+}
+
+/// Hands a downloaded file to another app ("Share"): the app chooser opens.
+pub fn share_file(path: &std::path::Path) {
+    crate::ui::lock::expect_return();
+    let parent = Window::current().map(|w| w.widget().clone().upcast::<gtk::Window>());
+    let l = gtk::FileLauncher::new(Some(&gtk::gio::File::for_path(path)));
+    l.set_always_ask(true);
+    l.launch(parent.as_ref(), gtk::gio::Cancellable::NONE, |r| {
+        if let Err(e) = r {
+            if !e.matches(gtk::DialogError::Dismissed) && !e.matches(gtk::DialogError::Cancelled) {
+                toast(&e.to_string());
+            }
+        }
+    });
+}
+
+/// A text entry dialog: `then(text)` on the answer.
+pub fn ask_text(heading: &str, body: Option<&str>, label: &str, initial: &str, placeholder: Option<&str>, answer: &str, then: impl Fn(String) + 'static) {
+    let d = adw::AlertDialog::new(Some(heading), body);
+    let e = gtk::Entry::new();
+    e.set_text(initial);
+    e.set_max_length(100);
+    e.set_placeholder_text(placeholder.or(Some(label)));
+    e.set_activates_default(true);
+    d.set_extra_child(Some(&labelled(label, &e)));
+    d.add_responses(&[("cancel", t("Cancel")), ("ok", answer)]);
+    d.set_response_appearance("ok", adw::ResponseAppearance::Suggested);
+    d.set_default_response(Some("ok"));
+    d.set_close_response("cancel");
+    let e2 = e.clone();
+    d.connect_response(None, move |_, r| {
+        if r == "ok" {
+            then(e2.text().to_string());
+        }
+    });
+    present(&d);
+}
+
+/// Seconds since 1970 as local date and time in a strftime pattern.
+pub fn fmt_time(t0: f64, pattern: &str) -> String {
+    glib::DateTime::from_unix_local(t0.floor() as i64).ok().and_then(|d| d.format(pattern).ok()).map(|s| s.to_string()).unwrap_or_default()
+}
+
+pub fn now_f() -> f64 {
+    glib::real_time() as f64 / 1e6
+}
+
+/// One decimal, in the phone's own way of writing numbers.
+pub fn fmt1(v: f64) -> String {
+    let s = format!("{v:.1}");
+    if matches!(crate::i18n::lang(), "nl" | "fr" | "de") { s.replace('.', ",") } else { s }
+}
+
+/// A short haptic tick through feedbackd (the phone's vibration motor), without sound.
+pub fn haptic_tick() {
+    use gtk::gio;
+    gio::bus_get(gio::BusType::Session, gio::Cancellable::NONE, |c| {
+        let Ok(c) = c else { return };
+        let hints: std::collections::HashMap<String, glib::Variant> = [("profile".to_string(), "quiet".to_variant())].into_iter().collect();
+        let args = (crate::APP_ID, "button-pressed", hints, -1i32).to_variant();
+        c.call(Some("org.sigxcpu.Feedback"), "/org/sigxcpu/Feedback", "org.sigxcpu.Feedback", "TriggerFeedback", Some(&args), None, gio::DBusCallFlags::NONE, 1000, gio::Cancellable::NONE, |_| {});
+    });
+}
+
+/// The camera's live and snapshot area: 16:9, rounded, black behind the picture.
+pub fn video_frame(child: &impl IsA<gtk::Widget>) -> crate::ui::ratio::RatioBox {
+    let f = crate::ui::ratio::RatioBox::new(16.0 / 9.0, child);
+    f.add_css_class("video-frame");
+    f
+}

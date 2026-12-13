@@ -1,0 +1,387 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! The window: setup or the tabs, pages pushed on top, the app lock over everything, and the
+//! one-time prompts about the server's trust (MainActivity.kt, SecurityDialogs.kt).
+
+use std::cell::{Cell, RefCell};
+use std::rc::Rc;
+use std::sync::atomic::Ordering;
+
+use adw::prelude::*;
+use gtk::glib;
+
+use crate::api::{self, frigate};
+use crate::data::{clips, lock, prefs, session};
+use crate::i18n::t;
+use crate::rt;
+use crate::ui::{home, img, setup, util};
+
+#[derive(Clone)]
+pub struct Window(Rc<Inner>);
+
+struct Inner {
+    win: adw::ApplicationWindow,
+    nav: adw::NavigationView,
+    toasts: adw::ToastOverlay,
+    /// "app" (the screens) or "lock" (the lock screen over them).
+    layers: gtk::Stack,
+    tabs: RefCell<Option<adw::ViewStack>>,
+    /// The tabs are built (configured and unlocked once).
+    ready: Cell<bool>,
+    /// A route waiting for the app to be set up and unlocked.
+    pending_route: RefCell<Option<String>>,
+    trust_prompt: Cell<bool>,
+    refreshers: RefCell<Vec<Rc<dyn Fn()>>>,
+    /// Keeping the screen on while watching (Android's keepScreenOn).
+    inhibit: Cell<u32>,
+    inhibit_count: Cell<u32>,
+}
+
+thread_local! {
+    static CURRENT: RefCell<Option<Window>> = const { RefCell::new(None) };
+}
+
+impl Window {
+    pub fn new(app: &adw::Application) -> Self {
+        let nav = adw::NavigationView::new();
+        let toasts = adw::ToastOverlay::new();
+        toasts.set_child(Some(&nav));
+        let layers = gtk::Stack::new();
+        layers.add_named(&toasts, Some("app"));
+        layers.set_transition_type(gtk::StackTransitionType::Crossfade);
+        let win = adw::ApplicationWindow::builder().application(app).title("FrigateCtrl").default_width(420).default_height(860).width_request(360).height_request(294).content(&layers).build();
+        // With alerts on, closing the window keeps FrigateCtrl checking in the background.
+        win.connect_close_request(|w| {
+            let p = prefs::load();
+            if p.notify_enabled && session::configured() {
+                w.set_visible(false);
+                crate::ui::lock::left_app();
+                if let Some(me) = Window::current() {
+                    // Nothing of the cameras keeps streaming behind a hidden window.
+                    me.0.nav.pop_to_tag("home");
+                }
+                glib::Propagation::Stop
+            } else {
+                if let Some(a) = w.application() {
+                    a.quit();
+                }
+                glib::Propagation::Proceed
+            }
+        });
+        // The app lock: note when FrigateCtrl goes to the background, lock again when it's back.
+        win.connect_is_active_notify(|w| {
+            if let Some(me) = Window::current() {
+                if !w.is_active() {
+                    crate::ui::lock::left_app();
+                } else {
+                    crate::ui::lock::returned(&me);
+                }
+            }
+        });
+        win.connect_visible_notify(|w| {
+            if !w.is_visible() {
+                crate::ui::lock::left_app();
+            }
+        });
+        let this = Self(Rc::new(Inner {
+            win,
+            nav,
+            toasts,
+            layers,
+            tabs: RefCell::new(None),
+            ready: Cell::new(false),
+            pending_route: RefCell::new(None),
+            trust_prompt: Cell::new(false),
+            refreshers: RefCell::new(vec![]),
+            inhibit: Cell::new(0),
+            inhibit_count: Cell::new(0),
+        }));
+        CURRENT.with(|c| c.replace(Some(this.clone())));
+        // A changed certificate: checked once a second.
+        let w = this.clone();
+        glib::timeout_add_seconds_local(1, move || {
+            w.watch();
+            glib::ControlFlow::Continue
+        });
+        // Keep the app (and its checks) running with the window closed.
+        std::mem::forget(app.hold());
+        this
+    }
+
+    pub fn current() -> Option<Window> {
+        CURRENT.with(|c| c.borrow().clone())
+    }
+    pub fn present(&self) {
+        self.0.win.present();
+    }
+    pub fn widget(&self) -> &adw::ApplicationWindow {
+        &self.0.win
+    }
+    pub fn nav(&self) -> &adw::NavigationView {
+        &self.0.nav
+    }
+    pub fn layers(&self) -> &gtk::Stack {
+        &self.0.layers
+    }
+    pub fn push(&self, p: &adw::NavigationPage) {
+        self.0.nav.push(p);
+    }
+    pub fn pop(&self) {
+        self.0.nav.pop();
+    }
+    pub fn toast(&self, text: &str) {
+        let t = adw::Toast::new(text);
+        t.set_timeout(4);
+        self.0.toasts.add_toast(t);
+    }
+    pub fn set_tabs(&self, s: Option<adw::ViewStack>) {
+        self.0.tabs.replace(s);
+    }
+    pub fn select_tab(&self, name: &str) {
+        if let Some(s) = self.0.tabs.borrow().as_ref() {
+            s.set_visible_child_name(name);
+        }
+        self.0.nav.pop_to_tag("home");
+    }
+    pub fn is_ready(&self) -> bool {
+        self.0.ready.get()
+    }
+    /// Something to refresh after an alert check (the hero card's count).
+    pub fn add_refresher(&self, f: Rc<dyn Fn()>) {
+        self.0.refreshers.borrow_mut().push(f);
+    }
+    pub fn refresh_all(&self) {
+        let list: Vec<Rc<dyn Fn()>> = self.0.refreshers.borrow().clone();
+        for f in list {
+            f();
+        }
+    }
+
+    /// Keeps the screen on while `w` is shown (live view, History), when that's chosen in Settings.
+    pub fn keep_awake_while_shown(&self, w: &impl IsA<gtk::Widget>) {
+        let me = self.clone();
+        w.connect_map(move |_| {
+            if !prefs::load().keep_awake {
+                return;
+            }
+            let n = me.0.inhibit_count.get() + 1;
+            me.0.inhibit_count.set(n);
+            if n == 1 {
+                if let Some(app) = me.0.win.application() {
+                    let c = app.inhibit(Some(&me.0.win), gtk::ApplicationInhibitFlags::IDLE | gtk::ApplicationInhibitFlags::SUSPEND, Some(t("Keep screen on")));
+                    me.0.inhibit.set(c);
+                }
+            }
+        });
+        let me = self.clone();
+        w.connect_unmap(move |_| {
+            let n = me.0.inhibit_count.get();
+            if n == 0 {
+                return;
+            }
+            me.0.inhibit_count.set(n - 1);
+            if n == 1 {
+                if let Some(app) = me.0.win.application() {
+                    let c = me.0.inhibit.replace(0);
+                    if c != 0 {
+                        app.uninhibit(c);
+                    }
+                }
+            }
+        });
+    }
+
+    pub fn start(&self, show: bool) {
+        let (p, h) = util::page("FrigateCtrl", &util::spinner());
+        h.set_show_title(false);
+        self.0.nav.replace(&[p]);
+        let this = self.clone();
+        crate::notify::on_checked(move || this.refresh_all());
+        let this = self.clone();
+        rt::spawn_local(async move {
+            rt::run(session::load()).await;
+            if session::configured() {
+                crate::notify::schedule();
+                crate::notify::check_now(None);
+            }
+            if !show {
+                // Started at login for alerts: nothing to draw until the window is opened.
+                this.0.nav.replace(&[util::page("FrigateCtrl", &gtk::Box::new(gtk::Orientation::Vertical, 0)).0]);
+                if !session::configured() {
+                    this.show_setup(false);
+                } else if lock::enabled() {
+                    crate::ui::lock::show(&this);
+                } else {
+                    this.after_unlock();
+                }
+                return;
+            }
+            if !session::configured() {
+                this.show_setup(false);
+            } else if lock::enabled() {
+                crate::ui::lock::show(&this);
+            } else {
+                this.after_unlock();
+            }
+        });
+    }
+
+    /// The setup screen, first start or "Server & login" (`editing`).
+    pub fn show_setup(&self, editing: bool) {
+        if editing {
+            self.push(&setup::page(self, true));
+            return;
+        }
+        self.0.ready.set(false);
+        self.set_tabs(None);
+        self.0.nav.replace(&[setup::page(self, false)]);
+    }
+
+    /// Set up (or unlocked for the first time): the tabs.
+    pub fn after_unlock(&self) {
+        if self.0.ready.get() {
+            self.take_pending();
+            return;
+        }
+        self.0.ready.set(true);
+        self.0.nav.replace(&[home::page(self)]);
+        crate::notify::schedule();
+        self.trust_prompts();
+        // With the login sealed by the app lock, alert checks waited while locked: catch up.
+        if prefs::load().notify_enabled && session::sealed() {
+            crate::notify::check_now(None);
+        }
+        self.take_pending();
+    }
+
+    /// After saving the server on the setup screen.
+    pub fn set_up_done(&self) {
+        self.0.ready.set(false);
+        frigate::forget_cached();
+        img::clear();
+        self.after_unlock();
+    }
+
+    /// Log out: the server, the login, the app lock and everything kept from the server go.
+    pub fn log_out(&self) {
+        crate::ui::lock::clear_locked();
+        self.show_setup(false);
+        rt::spawn_local(async move {
+            rt::run(async {
+                lock::disable().await;
+                session::forget().await;
+            })
+            .await;
+            forget_server_data();
+        });
+    }
+
+    fn watch(&self) {
+        let a = api::api();
+        if self.0.ready.get() && a.cert_changed.load(Ordering::SeqCst) && !self.0.trust_prompt.get() && !crate::ui::lock::is_locked() {
+            self.trust_prompts();
+        }
+    }
+
+    /// Confirm a saved http address once; pin the certificate for a server that had "Allow self-signed
+    /// certificate" on but no pin yet; trust it again after it changed.
+    pub fn trust_prompts(&self) {
+        let s = session::server();
+        let a = api::api();
+        let host = api::host_of(&s.base_url);
+        if s.is_http() && !s.http_ack {
+            self.0.trust_prompt.set(true);
+            let this = self.clone();
+            setup::http_warning(&host, Some(t("FrigateCtrl now asks before using a server without encryption.")), move |ok| {
+                this.0.trust_prompt.set(false);
+                if ok {
+                    session::acknowledge_http();
+                    this.refresh_all();
+                } else {
+                    this.show_setup(true);
+                }
+            });
+            return;
+        }
+        let changed = a.cert_changed.load(Ordering::SeqCst);
+        let needs_pin = s.allow_insecure && s.pinned_cert.is_empty() && !s.is_http();
+        if !(changed || needs_pin) {
+            return;
+        }
+        self.0.trust_prompt.set(true);
+        let this = self.clone();
+        let base = s.base_url.clone();
+        rt::spawn_local(async move {
+            let b2 = base.clone();
+            let fp = rt::run(async move { api::tls::fetch_fingerprint(&b2).await }).await;
+            let fp = match fp {
+                Ok(fp) => fp,
+                Err(e) => {
+                    let w = this.clone();
+                    util::confirm(t("Couldn't check the certificate"), Some(&crate::i18n::f("FrigateCtrl needs to confirm your server's certificate once, but couldn't reach {a0}: {a1}", &[("a0", &host as &dyn std::fmt::Display), ("a1", &format!("{e:#}") as &dyn std::fmt::Display)])), t("Retry"), false, move || {
+                        w.0.trust_prompt.set(false);
+                        w.trust_prompts();
+                    });
+                    return;
+                }
+            };
+            let w = this.clone();
+            let fp2 = fp.clone();
+            let intro = if needs_pin && !changed { Some(t("\"Allow self-signed certificate\" used to accept any certificate. FrigateCtrl now pins your server's certificate instead, so confirm it once.")) } else { None };
+            setup::cert_dialog(&host, &fp2, changed, intro, move |ok| {
+                if ok {
+                    session::pin_saved_server(&fp);
+                    w.refresh_all();
+                } else {
+                    // Asked once per run, like "Not now" on Android.
+                    api::api().cert_changed.store(false, Ordering::SeqCst);
+                }
+                w.0.trust_prompt.set(false);
+            });
+        });
+    }
+
+    // ---------- opening things ----------
+
+    /// "camera:<name>", "review:<camera>:<time>", "wall:<group>", "birdseye", "exports", "explore", "health".
+    pub fn open_route(&self, route: &str) {
+        if !self.0.ready.get() || crate::ui::lock::is_locked() {
+            self.0.pending_route.replace(Some(route.to_string()));
+            return;
+        }
+        if let Some(cam) = route.strip_prefix("camera:") {
+            self.0.nav.pop_to_tag("home");
+            self.push(&crate::ui::camera::page(self, cam));
+        } else if let Some(rest) = route.strip_prefix("review:") {
+            let (cam, at) = rest.rsplit_once(':').unwrap_or((rest, ""));
+            let at = at.parse::<f64>().ok();
+            self.0.nav.pop_to_tag("home");
+            self.push(&crate::ui::camera::page(self, cam));
+            self.push(&crate::ui::history::page(self, cam, at));
+        } else if route == "birdseye" {
+            self.push(&crate::ui::wall::page(self, true, None));
+        } else if let Some(g) = route.strip_prefix("wall:") {
+            self.push(&crate::ui::wall::page(self, false, (!g.is_empty()).then(|| g.to_string())));
+        } else {
+            self.select_tab(route);
+        }
+    }
+
+    /// Opens what waited for setup or unlocking.
+    pub fn take_pending(&self) {
+        if !self.0.ready.get() || crate::ui::lock::is_locked() {
+            return;
+        }
+        if let Some(r) = self.0.pending_route.take() {
+            self.open_route(&r);
+        }
+    }
+}
+
+/// Logged out: checks, notifications, cached pictures and temporary clips of this server go.
+pub fn forget_server_data() {
+    crate::notify::sign_out();
+    prefs::reset_for_logout();
+    frigate::forget_cached();
+    img::clear();
+    std::thread::spawn(|| clips::cleanup(true));
+}

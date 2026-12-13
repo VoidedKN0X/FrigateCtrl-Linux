@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=FrigateCtrl
+GenericName=Camera viewer
+Comment=Watch and review your Frigate NVR cameras
+Exec=frigatectrl
+Icon=com.vknxworks.FrigateCtrl
+Terminal=false
+Categories=AudioVideo;Video;Security;GTK;
+Keywords=Frigate;NVR;Camera;CCTV;Surveillance;go2rtc;
+StartupNotify=true
+X-Purism-FormFactor=Workstation;Mobile;

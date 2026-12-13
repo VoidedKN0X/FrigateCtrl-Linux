@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gresources>
+  <gresource prefix="/com/vknxworks/FrigateCtrl">
+    <file alias="style.css">style.css</file>
+    <file alias="theme-light.css">theme-light.css</file>
+    <file alias="theme-dark.css">theme-dark.css</file>
+  </gresource>
+  <gresource prefix="/com/vknxworks/FrigateCtrl/icons/scalable/actions">
+    <file preprocess="xml-stripblanks" alias="frigate-bell-symbolic.svg">icons/scalable/actions/frigate-bell-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="frigate-bolt-symbolic.svg">icons/scalable/actions/frigate-bolt-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="frigate-bug-symbolic.svg">icons/scalable/actions/frigate-bug-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="frigate-center-focus-symbolic.svg">icons/scalable/actions/frigate-center-focus-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="frigate-center-focus-weak-symbolic.svg">icons/scalable/actions/frigate-center-focus-weak-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="frigate-cloud-upload-symbolic.svg">icons/scalable/actions/frigate-cloud-upload-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="frigate-code-symbolic.svg">icons/scalable/actions/frigate-code-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="frigate-done-all-symbolic.svg">icons/scalable/actions/frigate-done-all-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="frigate-explore-symbolic.svg">icons/scalable/actions/frigate-explore-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="frigate-fingerprint-symbolic.svg">icons/scalable/actions/frigate-fingerprint-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="frigate-heart-symbolic.svg">icons/scalable/actions/frigate-heart-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="frigate-hq-symbolic.svg">icons/scalable/actions/frigate-hq-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="frigate-image-search-symbolic.svg">icons/scalable/actions/frigate-image-search-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="frigate-licence-symbolic.svg">icons/scalable/actions/frigate-licence-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="frigate-lock-open-symbolic.svg">icons/scalable/actions/frigate-lock-open-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="frigate-mic-none-symbolic.svg">icons/scalable/actions/frigate-mic-none-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="frigate-monitor-heart-symbolic.svg">icons/scalable/actions/frigate-monitor-heart-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="frigate-ptz-symbolic.svg">icons/scalable/actions/frigate-ptz-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="frigate-share-symbolic.svg">icons/scalable/actions/frigate-share-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="frigate-tag-symbolic.svg">icons/scalable/actions/frigate-tag-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="frigate-tune-symbolic.svg">icons/scalable/actions/frigate-tune-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="frigate-vibration-symbolic.svg">icons/scalable/actions/frigate-vibration-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="frigate-video-library-symbolic.svg">icons/scalable/actions/frigate-video-library-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="frigate-videocam-off-symbolic.svg">icons/scalable/actions/frigate-videocam-off-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="frigate-videocam-symbolic.svg">icons/scalable/actions/frigate-videocam-symbolic.svg</file>
+  </gresource>
+</gresources>
