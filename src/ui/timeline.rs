@@ -241,8 +241,8 @@ impl Timeline {
                 glib::ControlFlow::Continue
             });
         });
+        area.add_controller(swipe.clone());
         swipe.group_with(&drag);
-        area.add_controller(swipe);
         // Pinch to zoom.
         let zoom = gtk::GestureZoom::new();
         let base = Rc::new(Cell::new(1.0));

@@ -836,6 +836,7 @@ dependencies = [
  "gtk4",
  "hex",
  "libadwaita",
+ "md-5",
  "oo7",
  "pangocairo",
  "reqwest",

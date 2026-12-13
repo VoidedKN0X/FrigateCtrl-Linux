@@ -187,6 +187,16 @@ impl Player {
 
 }
 
+impl Player {
+    /// Lets go of the stream and the decoders (the screen was left for good).
+    pub fn stop(&self) {
+        self.0.pending.set(None);
+        self.0.loaded.set(false);
+        self.0.want_play.set(false);
+        let _ = self.0.playbin.set_state(gst::State::Null);
+    }
+}
+
 impl Drop for Inner {
     fn drop(&mut self) {
         let _ = self.playbin.set_state(gst::State::Null);

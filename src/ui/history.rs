@@ -616,7 +616,9 @@ pub fn page(win: &Window, camera: &str, start_at: Option<f64>) -> adw::Navigatio
     for (cls, label) in [("rec-dot", t("Recording")), ("motion-dot", t("Motion")), ("detection-dot", t("Detection")), ("alert-dot", t("Alert"))] {
         let b = util::hbox(6);
         b.append(&util::dot(cls));
-        b.append(&util::label(&label.to_uppercase(), &["ctrl-label"]));
+        let l = util::label(&label.to_uppercase(), &["ctrl-label"]);
+        l.set_wrap(false);
+        b.append(&l);
         lrow.append(&b);
     }
     legend.append(&lrow);
@@ -987,6 +989,19 @@ pub fn page(win: &Window, camera: &str, start_at: Option<f64>) -> adw::Navigatio
             m2b.set_visible(true);
         }
     });
+    // Leaving for good lets go of the players (and their decoders).
+    let (h2, pg) = (Rc::downgrade(&h), page.downgrade());
+    win.nav().connect_popped(move |_, popped| {
+        if pg.upgrade().as_ref() == Some(popped) {
+            if let Some(h) = h2.upgrade() {
+                h.player.stop();
+                if let Some(p) = &h.preview {
+                    p.stop();
+                }
+                h.load_gen.set(h.load_gen.get() + 1);
+            }
+        }
+    });
     // Leaving or locking pauses.
     let h2 = h.clone();
     page.connect_hidden(move |_| h2.player.pause());
@@ -1135,7 +1150,8 @@ fn event_row(h: &Rc<Hist>, r: &frigate::Review, d: &adw::Dialog, redraw: Rc<RefC
     let st = util::hbox(6);
     let cls = if r.reviewed { "inactive-dot" } else if r.is_alert() { "alert-dot" } else { "detection-dot" };
     st.append(&util::dot(cls));
-    let sl = util::line(&(if r.is_alert() { t("Alert") } else { t("Detection") }).to_uppercase(), &["ctrl-label", cls]);
+    let sl = util::label(&(if r.is_alert() { t("Alert") } else { t("Detection") }).to_uppercase(), &["ctrl-label", cls]);
+    sl.set_wrap(false);
     st.append(&sl);
     col.append(&st);
     row.append(&col);

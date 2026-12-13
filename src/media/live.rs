@@ -71,9 +71,18 @@ struct Inner {
     last_frame: Cell<i64>,
     started: Cell<i64>,
     notes: RefCell<Vec<String>>,
+    /// When the camera last sent video (boot-clock seconds).
+    last_data: Cell<i64>,
+    /// Freezes while data kept coming (a stuck decoder): after two, sound goes off for this screen.
+    stalls: Cell<u32>,
+    audio_forced_off: Cell<bool>,
+    sound_note_dismissed: Cell<bool>,
     /// Snapshot refresh while there's no video.
     snap_timer: RefCell<Option<glib::SourceId>>,
     on_state: RefCell<Vec<Box<dyn Fn(bool)>>>,
+    /// A stop waiting a moment after the view left the screen: moving it (fullscreen, landscape)
+    /// maps it again straight away, and the connection carries on.
+    pending_stop: RefCell<Option<glib::SourceId>>,
 }
 
 #[derive(Clone)]
@@ -121,14 +130,24 @@ impl Live {
             last_frame: Cell::new(0),
             started: Cell::new(0),
             notes: RefCell::new(vec![]),
+            last_data: Cell::new(0),
+            stalls: Cell::new(0),
+            audio_forced_off: Cell::new(false),
+            sound_note_dismissed: Cell::new(false),
             snap_timer: RefCell::new(None),
             on_state: RefCell::new(vec![]),
+            pending_stop: RefCell::new(None),
         }));
-        // Tap the note to try video again.
+        // Tap the note to try video again (or to put the "sound off" note away).
         let w = Rc::downgrade(&live.0);
         util::clickable(&live.0.note, move || {
             if let Some(i) = w.upgrade() {
-                Live(i).retry();
+                if i.snapshots.get() {
+                    Live(i).retry();
+                } else {
+                    i.sound_note_dismissed.set(true);
+                    Live(i).redraw_note();
+                }
             }
         });
         // Streams only while shown: leaving the screen (or locking) drops the connection, and coming
@@ -136,13 +155,32 @@ impl Live {
         let w = Rc::downgrade(&live.0);
         live.0.root.connect_map(move |_| {
             if let Some(i) = w.upgrade() {
+                if let Some(id) = i.pending_stop.borrow_mut().take() {
+                    id.remove();
+                }
                 Live(i).start();
             }
         });
         let w = Rc::downgrade(&live.0);
         live.0.root.connect_unmap(move |_| {
             if let Some(i) = w.upgrade() {
-                Live(i).stop();
+                // Locked: stops at once, nothing of the cameras keeps streaming.
+                if crate::ui::lock::is_locked() {
+                    Live(i).stop();
+                    return;
+                }
+                let w2 = Rc::downgrade(&i);
+                let id = glib::timeout_add_local_once(std::time::Duration::from_millis(400), move || {
+                    if let Some(i) = w2.upgrade() {
+                        i.pending_stop.replace(None);
+                        if !i.root.is_mapped() {
+                            Live(i).stop();
+                        }
+                    }
+                });
+                if let Some(old) = i.pending_stop.replace(Some(id)) {
+                    old.remove();
+                }
             }
         });
         live
@@ -169,9 +207,11 @@ impl Live {
         if let Some(p) = self.0.pipeline.borrow().as_ref() {
             p.set_property("mute", muted);
         }
+        self.redraw_note();
         // Unmuting a stream that started without sound: a live stream can't go back to pick the sound
-        // up, so a fresh connection with sound starts at the live edge.
-        if !muted && !self.0.audio.get() {
+        // up, so a fresh connection with sound starts at the live edge (unless sound was turned off
+        // because the video kept freezing with it).
+        if !muted && !self.0.audio.get() && !self.0.audio_forced_off.get() {
             self.0.audio.set(true);
             if self.0.running.get() && !self.0.snapshots.get() {
                 self.restart();
@@ -216,6 +256,12 @@ impl Live {
     fn redraw_note(&self) {
         while let Some(c) = self.0.note.first_child() {
             self.0.note.remove(&c);
+        }
+        let sound_note = !self.0.snapshots.get() && self.0.audio_forced_off.get() && !self.0.muted.get() && !self.0.sound_note_dismissed.get() && self.0.show_notes;
+        if sound_note {
+            self.0.note.set_visible(true);
+            self.0.note.append(&util::label(t("Sound off: video kept freezing with sound on this phone"), &["video-note-title"]));
+            return;
         }
         let show = self.0.snapshots.get() && self.0.show_notes;
         self.0.note.set_visible(show);
@@ -364,6 +410,9 @@ impl Live {
                 if i.epoch.get() != epoch {
                     return;
                 }
+                if let Ev::Data = ev {
+                    i.last_data.set(now());
+                }
                 if let Ev::Fail(why) = ev {
                     let l = Live(i.clone());
                     if i.rendered.get() {
@@ -390,6 +439,15 @@ impl Live {
                     return glib::ControlFlow::Break;
                 }
             } else if n - i.last_frame.get() >= FRAME_STALL_S {
+                // Only a freeze while video kept arriving (a stuck decoder, not the network) counts
+                // towards turning the sound off.
+                if n - i.last_data.get() < 3 {
+                    i.stalls.set(i.stalls.get() + 1);
+                }
+                if i.stalls.get() >= 2 && i.audio.get() && !i.muted.get() && !i.audio_forced_off.get() {
+                    i.audio_forced_off.set(true);
+                    i.audio.set(false);
+                }
                 l.restart();
                 return glib::ControlFlow::Break;
             }

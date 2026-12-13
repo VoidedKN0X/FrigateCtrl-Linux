@@ -423,17 +423,11 @@ pub fn video_button(icon: &str, tooltip: &str) -> gtk::Button {
     b
 }
 
-/// The FRIGATE/CTRL wordmark of the Ctrl apps.
-pub fn wordmark() -> gtk::Box {
-    let b = hbox(0);
-    let a = gtk::Label::new(Some("FRIGATE"));
-    a.add_css_class("wordmark");
-    let c = gtk::Label::new(Some("/CTRL"));
-    c.add_css_class("wordmark");
-    c.add_css_class("wordmark-accent");
-    b.append(&a);
-    b.append(&c);
-    b
+/// The wordmark of the Ctrl apps: "FrigateCtrl", small and muted.
+pub fn wordmark() -> gtk::Label {
+    let l = gtk::Label::new(Some("FrigateCtrl"));
+    l.add_css_class("wordmark");
+    l
 }
 
 /// The hero card: a label, a big number or text, and a trailing label.
@@ -542,4 +536,12 @@ pub fn video_frame(child: &impl IsA<gtk::Widget>) -> crate::ui::ratio::RatioBox 
     let f = crate::ui::ratio::RatioBox::new(16.0 / 9.0, child);
     f.add_css_class("video-frame");
     f
+}
+
+/// Keeps `value` alive as long as `w` exists (players and live views that only hold their widgets weakly).
+pub fn keep_alive<T: 'static>(w: &impl IsA<gtk::Widget>, value: T) {
+    let cell = std::cell::RefCell::new(Some(value));
+    w.connect_destroy(move |_| {
+        cell.borrow_mut().take();
+    });
 }

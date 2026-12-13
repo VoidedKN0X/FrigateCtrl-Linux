@@ -32,10 +32,12 @@ pub fn page(win: &Window, birdseye: bool, group: Option<String>) -> adw::Navigat
         // Birdseye is one go2rtc stream named "birdseye" (only when it's restreamed).
         let live = Live::new("birdseye", "birdseye", true, true);
         body.append(&util::video_frame(live.widget()));
+        util::keep_alive(&page, live);
         return page;
     }
     body.append(&util::spinner());
     let w = win.clone();
+    let holder = page.downgrade();
     rt::spawn_local(async move {
         let r = rt::run(frigate::cameras()).await;
         while let Some(c) = body.first_child() {
@@ -67,6 +69,9 @@ pub fn page(win: &Window, birdseye: bool, group: Option<String>) -> adw::Navigat
             if i < WALL_LIVE_MAX {
                 let live = Live::new(&cam.name, &cam.wall_stream(), true, false);
                 ov.set_child(Some(live.widget()));
+                if let Some(pg) = holder.upgrade() {
+                    util::keep_alive(&pg, live);
+                }
             } else {
                 let pic = img::picture(false);
                 img::refreshing(&pic, frigate::latest_jpg(&cam.name, 360), 1000, None);
@@ -77,7 +82,9 @@ pub fn page(win: &Window, birdseye: bool, group: Option<String>) -> adw::Navigat
             bar.add_css_class("compact");
             bar.set_valign(gtk::Align::End);
             bar.append(&util::dot("accent-dot"));
-            bar.append(&util::line(&cam.display_name().to_uppercase(), &["camera-name"]));
+            let nl = util::line(&cam.display_name().to_uppercase(), &["camera-name"]);
+            nl.set_hexpand(true);
+            bar.append(&nl);
             bar.set_can_target(false);
             ov.add_overlay(&bar);
             let fr = util::video_frame(&ov);

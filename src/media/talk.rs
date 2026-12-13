@@ -3,8 +3,8 @@
 //! WebRTC backchannel, the same send-only audio connection Frigate's web UI opens. The signalling goes
 //! through the app's own authenticated websocket to /live/webrtc/api/ws; WebRTC itself is str0m (in
 //! Rust, no web view), the microphone is captured and encoded (Opus, or G.711 for cameras that only
-//! take that) by GStreamer. Only the STUN servers in your go2rtc config are used; the app never
-//! contacts a public STUN server by itself.
+//! take that) by GStreamer. Only the STUN and TURN servers in your go2rtc config are used; the app
+//! never contacts a public STUN server by itself.
 
 use std::net::{IpAddr, SocketAddr};
 use std::sync::Once;
@@ -21,6 +21,7 @@ use str0m::{Candidate, Event, IceConnectionState, Input, Output, Rtc, RtcConfig}
 use tokio::net::UdpSocket;
 
 use crate::api::{J, api, enc, frigate, ws};
+use crate::media::turn;
 use crate::i18n::t;
 use crate::rt;
 
@@ -124,60 +125,6 @@ fn local_ip_towards(host: &str, port: u16) -> Option<IpAddr> {
     s.local_addr().ok().map(|a| a.ip())
 }
 
-/// The STUN servers from go2rtc's ice_servers ("stun:host:port").
-fn stun_servers() -> Vec<String> {
-    let mut out = vec![];
-    for s in frigate::ice_servers() {
-        let urls: Vec<String> = match s.get("urls") {
-            Some(Value::String(u)) => vec![u.clone()],
-            Some(Value::Array(a)) => a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect(),
-            _ => vec![],
-        };
-        for u in urls {
-            if let Some(rest) = u.strip_prefix("stun:") {
-                let rest = rest.split('?').next().unwrap_or(rest);
-                out.push(if rest.contains(':') && !rest.ends_with(']') { rest.to_string() } else { format!("{rest}:3478") });
-            }
-        }
-    }
-    out
-}
-
-/// Asks a STUN server how it sees our socket (RFC 5389 binding request), for a reflexive candidate.
-async fn stun(sock: &UdpSocket, server: &str) -> Option<SocketAddr> {
-    let addr = tokio::net::lookup_host(server).await.ok()?.find(|a| a.is_ipv4())?;
-    let mut tid = [0u8; 12];
-    {
-        use ring::rand::SecureRandom;
-        ring::rand::SystemRandom::new().fill(&mut tid).ok()?;
-    }
-    let mut req = vec![0x00, 0x01, 0x00, 0x00, 0x21, 0x12, 0xA4, 0x42];
-    req.extend_from_slice(&tid);
-    sock.send_to(&req, addr).await.ok()?;
-    let mut buf = [0u8; 1500];
-    let deadline = Instant::now() + Duration::from_millis(1500);
-    loop {
-        let left = deadline.checked_duration_since(Instant::now())?;
-        let (n, from) = tokio::time::timeout(left, sock.recv_from(&mut buf)).await.ok()?.ok()?;
-        if from != addr || n < 20 || buf[0..2] != [0x01, 0x01] || buf[8..20] != tid {
-            continue;
-        }
-        let mut i = 20;
-        while i + 4 <= n {
-            let ty = u16::from_be_bytes([buf[i], buf[i + 1]]);
-            let len = u16::from_be_bytes([buf[i + 2], buf[i + 3]]) as usize;
-            let v = &buf[i + 4..(i + 4 + len).min(n)];
-            if ty == 0x0020 && v.len() >= 8 && v[1] == 0x01 {
-                let port = u16::from_be_bytes([v[2], v[3]]) ^ 0x2112;
-                let ip = [v[4] ^ 0x21, v[5] ^ 0x12, v[6] ^ 0xA4, v[7] ^ 0x42];
-                return Some(SocketAddr::from((ip, port)));
-            }
-            i += 4 + len.div_ceil(4) * 4;
-        }
-        return None;
-    }
-}
-
 fn parse_candidate(v: &str) -> Option<Candidate> {
     let s = v.trim().trim_start_matches("a=");
     Candidate::from_sdp_string(s).ok().or_else(|| Candidate::from_sdp_string(&format!("candidate:{s}")).ok())
@@ -190,17 +137,43 @@ async fn run(stream: &str, tx: &async_channel::Sender<TalkState>) -> Result<()> 
     let base = api().base();
     let host = url::Url::parse(&base).ok().and_then(|u| u.host_str().map(str::to_string)).unwrap_or_default();
     let ip = local_ip_towards(&host, 443).unwrap_or(IpAddr::from([0, 0, 0, 0]));
-    let sock = UdpSocket::bind(SocketAddr::new(ip, 0)).await?;
+    let sock = std::sync::Arc::new(UdpSocket::bind(SocketAddr::new(ip, 0)).await?);
     let local = sock.local_addr()?;
-    rtc.add_local_candidate(Candidate::host(local, "udp")?);
-    for s in stun_servers() {
-        if let Some(mapped) = stun(&sock, &s).await {
-            if mapped != local {
-                if let Ok(c) = Candidate::server_reflexive(mapped, local, "udp") {
-                    rtc.add_local_candidate(c);
+    // FRIGATECTRL_RELAY_ONLY=1: only the TURN relay (for checking the relay on a device).
+    let relay_only = std::env::var("FRIGATECTRL_RELAY_ONLY").is_ok();
+    if !relay_only {
+        rtc.add_local_candidate(Candidate::host(local, "udp")?);
+    }
+    // Only the STUN and TURN servers from go2rtc's config.
+    let mut turn: Option<turn::Turn> = None;
+    let mut reflexive = false;
+    for s in turn::ice_servers(&frigate::ice_servers()) {
+        if s.turn {
+            if turn.is_none() {
+                if let Some(t) = turn::Turn::allocate(&sock, &s).await {
+                    if let Ok(c) = Candidate::relayed(t.relay, local, "udp") {
+                        rtc.add_local_candidate(c);
+                    }
+                    if let (Some(m), false) = (t.mapped, reflexive || relay_only) {
+                        if m != local {
+                            if let Ok(c) = Candidate::server_reflexive(m, local, "udp") {
+                                rtc.add_local_candidate(c);
+                                reflexive = true;
+                            }
+                        }
+                    }
+                    turn = Some(t);
                 }
             }
-            break;
+        } else if !reflexive && !relay_only {
+            if let Some(m) = turn::binding(&sock, &s.addr).await {
+                if m != local {
+                    if let Ok(c) = Candidate::server_reflexive(m, local, "udp") {
+                        rtc.add_local_candidate(c);
+                    }
+                }
+                reflexive = true;
+            }
         }
     }
     let mut change = rtc.sdp_api();
@@ -219,9 +192,13 @@ async fn run(stream: &str, tx: &async_channel::Sender<TalkState>) -> Result<()> 
         let timeout = loop {
             match rtc.poll_output()? {
                 Output::Timeout(v) => break v,
-                Output::Transmit(v) => {
-                    let _ = sock.send_to(&v.contents, v.destination).await;
-                }
+                Output::Transmit(v) => match turn.as_mut() {
+                    // From the relayed address: through the TURN server.
+                    Some(t) if v.source == t.relay => t.send(&sock, v.destination, &v.contents).await,
+                    _ => {
+                        let _ = sock.send_to(&v.contents, v.destination).await;
+                    }
+                },
                 Output::Event(e) => match e {
                     Event::Connected => {
                         let _ = tx.send(TalkState::Talking).await;
@@ -253,6 +230,9 @@ async fn run(stream: &str, tx: &async_channel::Sender<TalkState>) -> Result<()> 
                 microphone = Some(mic(codec, mic_tx.take().ok_or_else(|| anyhow!("mic"))?)?);
                 sending = Some((pt, 0, Frequency::new(clock).unwrap_or(Frequency::FORTY_EIGHT_KHZ), samples));
             }
+        }
+        if let Some(t) = turn.as_mut() {
+            t.keep_alive(&sock).await;
         }
         if !rtc.is_connected() && started.elapsed() > Duration::from_secs(25) {
             bail!(t("Connection failed"));
@@ -286,8 +266,20 @@ async fn run(stream: &str, tx: &async_channel::Sender<TalkState>) -> Result<()> 
             }
             got = sock.recv_from(&mut buf) => {
                 let (n, source) = got?;
-                if let Ok(contents) = buf[..n].try_into() {
-                    rtc.handle_input(Input::Receive(Instant::now(), Receive { proto: Protocol::Udp, source, destination: local, contents }))?;
+                match turn.as_mut() {
+                    Some(t) if source == t.server => {
+                        if let Some((peer, data)) = t.receive(&buf[..n]) {
+                            let relay = t.relay;
+                            if let Ok(contents) = data.as_slice().try_into() {
+                                rtc.handle_input(Input::Receive(Instant::now(), Receive { proto: Protocol::Udp, source: peer, destination: relay, contents }))?;
+                            }
+                        }
+                    }
+                    _ => {
+                        if let Ok(contents) = buf[..n].try_into() {
+                            rtc.handle_input(Input::Receive(Instant::now(), Receive { proto: Protocol::Udp, source, destination: local, contents }))?;
+                        }
+                    }
                 }
             }
             frame = mic_rx.recv(), if microphone.is_some() => {

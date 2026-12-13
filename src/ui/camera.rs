@@ -414,7 +414,9 @@ pub fn page(win: &Window, camera: &str) -> adw::NavigationPage {
     let s2 = Rc::downgrade(&s);
     live.widget().connect_unmap(move |_| {
         if let Some(s) = s2.upgrade() {
-            s.stop_talk();
+            if crate::ui::lock::is_locked() {
+                s.stop_talk();
+            }
         }
     });
     // ---- the camera's details, then the right stream ----
@@ -434,10 +436,17 @@ pub fn page(win: &Window, camera: &str) -> adw::NavigationPage {
         build_ptz(&s2, ptz);
         check_talk(&s2);
     });
-    // For checking screens on a device: FRIGATECTRL_SHEET=toggles.
-    if std::env::var("FRIGATECTRL_SHEET").as_deref() == Ok("toggles") {
-        let s2 = s.clone();
-        glib::timeout_add_local_once(std::time::Duration::from_secs(3), move || toggles_sheet(&s2));
+    // For checking screens on a device: FRIGATECTRL_SHEET=toggles|talk.
+    match std::env::var("FRIGATECTRL_SHEET").as_deref() {
+        Ok("toggles") => {
+            let s2 = s.clone();
+            glib::timeout_add_local_once(std::time::Duration::from_secs(3), move || toggles_sheet(&s2));
+        }
+        Ok("talk") => {
+            let s2 = s.clone();
+            glib::timeout_add_local_once(std::time::Duration::from_secs(4), move || s2.toggle_talk());
+        }
+        _ => {}
     }
     // New alerts of the last 24 hours on the History button.
     let s2 = s.clone();
@@ -598,7 +607,10 @@ fn toggles_sheet(s: &Rc<Screen>) {
     s.toggle_listeners.borrow_mut().push(Box::new(move || r2.iter().for_each(|f| f())));
     let s2 = s.clone();
     d.connect_closed(move |_| s2.toggle_listeners.borrow_mut().clear());
-    d.set_child(Some(&col));
+    let tv = adw::ToolbarView::new();
+    tv.add_top_bar(&adw::HeaderBar::new());
+    tv.set_content(Some(&col));
+    d.set_child(Some(&tv));
     util::present(&d);
 }
 

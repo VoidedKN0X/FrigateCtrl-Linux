@@ -17,8 +17,7 @@ entry, .entry { border-radius: 14px; }
 
 /* FrigateCtrl */
 .mono { font-family: monospace; }
-.wordmark { font-family: monospace; font-weight: 800; font-size: 0.85em; letter-spacing: 0.08em; }
-.wordmark-accent { color: var(--accent-color); }
+.wordmark { font-weight: 600; font-size: 14px; color: var(--ctrl-muted); margin-left: 4px; }
 .accent { color: var(--accent-color); }
 .ctrl-label { font-family: monospace; font-size: 0.75em; font-weight: 600; letter-spacing: 0.06em; color: var(--ctrl-muted); }
 .ctrl-label.accent { color: var(--accent-color); }
@@ -53,8 +52,8 @@ entry, .entry { border-radius: 14px; }
 .fingerprint { border-radius: 10px; padding: 10px; background: var(--ctrl-raised); }
 /* Profile picture. */
 .profile-button { padding: 2px; min-width: 0; min-height: 0; }
-.profile-face { min-width: 34px; min-height: 34px; border-radius: 12px; background: var(--accent-bg-color); color: var(--accent-fg-color); font-weight: 700; }
-.profile-dot { min-width: 9px; min-height: 9px; border-radius: 99px; background: var(--accent-bg-color); border: 2px solid var(--window-bg-color); margin: -2px; }
+.profile-face { min-width: 40px; min-height: 40px; border-radius: 14px; background: var(--card-bg-color); border: 1px solid var(--ctrl-border); color: var(--window-fg-color); font-weight: 600; font-size: 15px; }
+.profile-dot { min-width: 10px; min-height: 10px; border-radius: 3px; background: var(--accent-bg-color); border: 2px solid var(--window-bg-color); margin: -4px; }
 .you-face { min-width: 68px; min-height: 68px; border-radius: 22px; background: var(--accent-bg-color); color: var(--accent-fg-color); font-size: 26px; font-weight: 700; }
 /* Cameras. */
 .camera-card { border-radius: 22px; background: var(--card-bg-color); border: 1px solid var(--ctrl-border); }

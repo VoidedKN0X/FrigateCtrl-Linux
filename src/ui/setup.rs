@@ -123,6 +123,7 @@ pub fn page(win: &Window, editing: bool) -> adw::NavigationPage {
     let col = util::vbox(0);
     util::margins(&col, 24, 20, 32);
     let wm = util::wordmark();
+    wm.set_halign(gtk::Align::Start);
     wm.set_margin_bottom(28);
     col.append(&wm);
     let icon_box = gtk::Box::new(gtk::Orientation::Horizontal, 0);
