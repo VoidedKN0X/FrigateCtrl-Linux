@@ -390,6 +390,10 @@ fn lock_screen(win: &Window) -> gtk::Widget {
                 pad.busy.set(false);
                 match r {
                     lock::PinResult::Ok => unlocked(&w),
+                    lock::PinResult::Unavailable => {
+                        pad.clear();
+                        pad.say(t("Can't read the keyring. Unlock it and try again."), true);
+                    }
                     _ => {
                         pad.clear();
                         pad.say(t("Wrong PIN"), true);
@@ -537,7 +541,9 @@ pub fn request(win: &Window, req: PinRequest, done: impl Fn(bool) + 'static) {
                 let ok = rt::run(async move {
                     match req {
                         PinRequest::Enable => {
-                            lock::set_up(&pin).await;
+                            if !lock::set_up(&pin).await {
+                                return false;
+                            }
                             session::reseal().await;
                             true
                         }
@@ -588,6 +594,8 @@ pub fn request(win: &Window, req: PinRequest, done: impl Fn(bool) + 'static) {
                                 step.set(1);
                                 prompt(&p2);
                             }
+                        } else if r == lock::PinResult::Unavailable {
+                            p2.say(t("Can't read the keyring. Unlock it and try again."), true);
                         } else {
                             p2.say(t("Wrong PIN"), true);
                             let pr = prompt.clone();

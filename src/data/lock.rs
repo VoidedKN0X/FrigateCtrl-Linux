@@ -100,20 +100,23 @@ fn aes_decrypt(key: &[u8], data: &[u8]) -> Option<Vec<u8>> {
     Some(out.to_vec())
 }
 
-/// The secret mixed into every PIN check, made once and kept in the keyring.
-async fn pepper() -> Vec<u8> {
-    if let Some(p) = keyring::get("lock-pepper").await {
-        if p.len() == 32 {
-            return p;
-        }
+/// The secret mixed into every PIN check, made once and kept in the keyring. None when the keyring
+/// can't be read (or a new one couldn't be stored): a new one then would make the PIN useless.
+async fn pepper() -> Option<Vec<u8>> {
+    match keyring::read("lock-pepper").await {
+        Ok(Some(p)) if p.len() == 32 => return Some(p),
+        Ok(None) => {}
+        _ => return None,
     }
     let p = random(32);
-    keyring::set("lock-pepper", "FrigateCtrl app lock", &p).await;
-    p
+    if !keyring::set("lock-pepper", "FrigateCtrl app lock", &p).await {
+        return None;
+    }
+    // Only used once it's safely in the keyring.
+    matches!(keyring::read("lock-pepper").await, Ok(Some(s)) if s == p).then_some(p)
 }
 
-async fn derive(pin: &str, salt: &[u8]) -> Vec<u8> {
-    let pepper = pepper().await;
+async fn derive(pin: &str, salt: &[u8], pepper: Vec<u8>) -> Vec<u8> {
     let pin = pin.to_string();
     let salt = salt.to_vec();
     tokio::task::spawn_blocking(move || {
@@ -155,12 +158,15 @@ pub fn valid_pin(pin: &str) -> bool {
     (PIN_MIN..=PIN_MAX).contains(&pin.len()) && pin.chars().all(|c| c.is_ascii_digit())
 }
 
-async fn store_pin(pin: &str, key: &[u8], f: &mut File) {
+/// False (and [f] untouched) when the keyring can't be read.
+async fn store_pin(pin: &str, key: &[u8], f: &mut File) -> bool {
+    let Some(pepper) = pepper().await else { return false };
     let salt = random(16);
-    let kek = derive(pin, &salt).await;
+    let kek = derive(pin, &salt, pepper).await;
     f.pin_salt = b64(&salt);
     f.pin_wrapped = b64(&aes_encrypt(&kek, key));
     f.pin_length = pin.len();
+    true
 }
 
 fn mark_pin_used(f: &mut File) {
@@ -168,23 +174,29 @@ fn mark_pin_used(f: &mut File) {
     f.pin_boot = boot_id();
 }
 
-/// Turns the lock on with `pin`, with a new vault key. The vault is open afterwards.
-pub async fn set_up(pin: &str) {
-    close();
-    keyring::delete("lock-bio").await;
+/// Turns the lock on with `pin`, with a new vault key. The vault is open afterwards. False (and
+/// nothing changed) when the keyring can't be read.
+pub async fn set_up(pin: &str) -> bool {
     let key = random(32);
     let mut f = File::default();
-    store_pin(pin, &key, &mut f).await;
+    if !store_pin(pin, &key, &mut f).await {
+        return false;
+    }
+    close();
+    keyring::delete("lock-bio").await;
     mark_pin_used(&mut f);
     write(&f);
     *KEY.lock().unwrap() = Some(key);
+    true
 }
 
 /// A new PIN while unlocked. The vault key stays, so nothing is encrypted again.
 pub async fn change_pin(pin: &str) -> bool {
     let Some(key) = KEY.lock().unwrap().clone() else { return false };
     let mut f = read();
-    store_pin(pin, &key, &mut f).await;
+    if !store_pin(pin, &key, &mut f).await {
+        return false;
+    }
     mark_pin_used(&mut f);
     write(&f);
     true
@@ -195,6 +207,8 @@ pub enum PinResult {
     Ok,
     Wrong,
     LockedOut,
+    /// The keyring can't be read: not counted as a try.
+    Unavailable,
 }
 
 /// Checks `pin` (slow on purpose). Every try is counted before it's checked, so ending the app
@@ -203,12 +217,13 @@ pub async fn unlock_with_pin(pin: &str) -> PinResult {
     if lockout_remaining() > 0.0 {
         return PinResult::LockedOut;
     }
+    let Some(pepper) = pepper().await else { return PinResult::Unavailable };
     let mut f = read();
     f.failed += 1;
     let fails = f.failed;
     write(&f);
     let (Some(salt), Some(wrapped)) = (unb64(&f.pin_salt), unb64(&f.pin_wrapped)) else { return PinResult::Wrong };
-    let kek = derive(pin, &salt).await;
+    let kek = derive(pin, &salt, pepper).await;
     let Some(key) = aes_decrypt(&kek, &wrapped) else {
         if fails >= MAX_TRIES {
             let steps = ((fails - MAX_TRIES) / MAX_TRIES).min(5);

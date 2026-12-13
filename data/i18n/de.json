@@ -90,6 +90,7 @@
 "Couldn't reach the push address. Is your ntfy server reachable from this phone?": "Die Push-Adresse war nicht erreichbar. Ist dein ntfy-Server von diesem Telefon aus erreichbar?",
 "Couldn't read the server's certificate: {a0}": "Zertifikat des Servers konnte nicht gelesen werden: {a0}",
 "Couldn't save the PIN. Try again.": "PIN konnte nicht gespeichert werden. Versuch es noch einmal.",
+"Can't read the keyring. Unlock it and try again.": "Der Schlüsselbund kann nicht gelesen werden. Entsperre ihn und versuche es erneut.",
 "Couldn't set up fingerprint unlock": "Entsperren per Fingerabdruck konnte nicht eingerichtet werden",
 "Couldn't show the screen lock prompt": "Displaysperre konnte nicht angezeigt werden",
 "Couldn't unlock with your fingerprint. Use your PIN.": "Entsperren per Fingerabdruck nicht möglich. Verwende deine PIN.",

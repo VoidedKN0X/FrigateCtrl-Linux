@@ -1,6 +1,7 @@
 {
  " · ": " · ",
  "Black": "Schwarz",
+ "Can't read the keyring. Unlock it and try again.": "Der Schlüsselbund kann nicht gelesen werden. Entsperre ihn und versuche es erneut.",
  "Clip · {a0}:{a1}": "Clip · {a0}:{a1}",
  "Connecting to ntfy…": "Verbinde mit ntfy…",
  "Copied": "Kopiert",

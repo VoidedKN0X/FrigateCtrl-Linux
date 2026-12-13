@@ -90,6 +90,7 @@
 "Couldn't reach the push address. Is your ntfy server reachable from this phone?": "Kon het pushadres niet bereiken. Is je ntfy-server bereikbaar vanaf deze telefoon?",
 "Couldn't read the server's certificate: {a0}": "Het certificaat van de server kon niet gelezen worden: {a0}",
 "Couldn't save the PIN. Try again.": "De pincode kon niet worden opgeslagen. Probeer opnieuw.",
+"Can't read the keyring. Unlock it and try again.": "De sleutelbos kan niet gelezen worden. Ontgrendel hem en probeer opnieuw.",
 "Couldn't set up fingerprint unlock": "Ontgrendelen met vingerafdruk kon niet worden ingesteld",
 "Couldn't show the screen lock prompt": "De schermvergrendeling kon niet getoond worden",
 "Couldn't unlock with your fingerprint. Use your PIN.": "Ontgrendelen met je vingerafdruk lukte niet. Gebruik je pincode.",

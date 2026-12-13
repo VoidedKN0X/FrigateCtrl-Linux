@@ -36,6 +36,14 @@ pub async fn get(kind: &str) -> Option<Vec<u8>> {
     Some(s.to_vec())
 }
 
+/// Like [get], but tells "the keyring has none" (Ok(None)) apart from "it can't be read" (Err).
+pub async fn read(kind: &str) -> Result<Option<Vec<u8>>, ()> {
+    let kr = keyring().await.ok_or(())?;
+    let items = kr.search_items(&attrs(kind)).await.map_err(|_| ())?;
+    let Some(item) = items.first() else { return Ok(None) };
+    item.secret().await.map(|s| Some(s.to_vec())).map_err(|_| ())
+}
+
 pub async fn set(kind: &str, label: &str, value: &[u8]) -> bool {
     let Some(kr) = keyring().await else { return false };
     kr.create_item(label, &attrs(kind), value.to_vec(), true).await.is_ok()

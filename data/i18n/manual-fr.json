@@ -1,6 +1,7 @@
 {
  " · ": " · ",
  "Black": "Noir",
+ "Can't read the keyring. Unlock it and try again.": "Impossible de lire le trousseau. Déverrouillez-le et réessayez.",
  "Clip · {a0}:{a1}": "Clip · {a0}:{a1}",
  "Connecting to ntfy…": "Connexion à ntfy…",
  "Copied": "Copié",

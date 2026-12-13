@@ -1,6 +1,7 @@
 {
  " · ": " · ",
  "Black": "Zwart",
+ "Can't read the keyring. Unlock it and try again.": "De sleutelbos kan niet gelezen worden. Ontgrendel hem en probeer opnieuw.",
  "Clip · {a0}:{a1}": "Clip · {a0}:{a1}",
  "Connecting to ntfy…": "Verbinden met ntfy…",
  "Copied": "Gekopieerd",
