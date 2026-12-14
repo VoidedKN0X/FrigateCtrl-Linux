@@ -89,7 +89,7 @@ entry, .entry { border-radius: 14px; }
 .time-tenth { font-family: monospace; font-size: 18px; color: var(--ctrl-muted); margin-bottom: 3px; }
 .zoom-box { border-radius: 14px; background: var(--ctrl-raised); border: 1px solid var(--ctrl-border); }
 .zoom-box button { min-width: 36px; min-height: 36px; }
-.step-button { min-height: 40px; padding: 0 10px; border-radius: 14px; background: var(--ctrl-raised); font-family: monospace; font-size: 13px; font-weight: 500; }
+.step-button { min-height: 40px; padding: 0 7px; border-radius: 14px; background: var(--ctrl-raised); font-family: monospace; font-size: 13px; font-weight: 500; }
 .step-outlined { min-height: 36px; padding: 0 10px; border-radius: 14px; background: none; border: 1px solid var(--ctrl-border); color: var(--ctrl-muted); font-family: monospace; font-size: 12px; }
 .speed-button { min-height: 36px; padding: 0 14px; border-radius: 14px; background: var(--accent-bg-color); color: var(--accent-fg-color); font-family: monospace; font-weight: 600; font-size: 13px; }
 .play-button { min-width: 64px; min-height: 64px; border-radius: 22px; background: var(--accent-bg-color); color: var(--accent-fg-color); }

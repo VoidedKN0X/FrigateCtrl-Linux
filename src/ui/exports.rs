@@ -220,7 +220,10 @@ fn export_row(tab: &Rc<Tab>, e: &frigate::Export) -> gtk::Widget {
         (_, Some(p)) => progress_label(p),
         _ => t("Ready").to_string(),
     };
-    st.append(&util::label(&text.to_uppercase(), &["ctrl-label", if e.in_progress || dl.is_some() { "accent" } else { "dim-label" }]));
+    let sl = util::line(&text.to_uppercase(), &["ctrl-label", if e.in_progress || dl.is_some() { "accent" } else { "dim-label" }]);
+    // The spare width goes to the label: at exactly its natural width the letter-spaced text gets cut.
+    sl.set_hexpand(true);
+    st.append(&sl);
     col.append(&st);
     if e.in_progress || dl.is_some() {
         let fr = dl.or(match &progress {

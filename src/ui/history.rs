@@ -577,6 +577,7 @@ pub fn page(win: &Window, camera: &str, start_at: Option<f64>) -> adw::Navigatio
     tbox.append(&util::line(&session::pretty(camera), &["heading"]));
     let hsub = util::label(&t("History").to_uppercase(), &["ctrl-label"]);
     hsub.set_wrap(false);
+    hsub.set_ellipsize(gtk::pango::EllipsizeMode::End);
     tbox.append(&hsub);
     header.set_title_widget(Some(&tbox));
     let events_btn = util::square("view-list-symbolic", t("Events"));
@@ -700,7 +701,7 @@ pub fn page(win: &Window, camera: &str, start_at: Option<f64>) -> adw::Navigatio
     dock.append(&tl_frame);
     // Transport.
     let tr1 = gtk::CenterBox::new();
-    let tr1b = util::hbox(4);
+    let tr1b = util::hbox(2);
     tr1b.set_halign(gtk::Align::Center);
     let prev = util::icon_button("media-skip-backward-symbolic", t("Previous event"));
     let m10 = step_button("−10s", false);

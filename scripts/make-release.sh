@@ -21,6 +21,8 @@ install -m 755 frigatectrl ~/.local/bin/
 sed "s#^Exec=frigatectrl#Exec=$HOME/.local/bin/frigatectrl#" com.vknxworks.FrigateCtrl.desktop > ~/.local/share/applications/com.vknxworks.FrigateCtrl.desktop
 install -m 644 com.vknxworks.FrigateCtrl.png ~/.local/share/icons/hicolor/256x256/apps/
 pkill -x frigatectrl 2>/dev/null || true
+gtk4-update-icon-cache -q -t -f ~/.local/share/icons/hicolor 2>/dev/null || true
+update-desktop-database -q ~/.local/share/applications 2>/dev/null || true
 echo "FrigateCtrl installed. Open it from the app grid."
 INST
 chmod +x "$R/install.sh"
