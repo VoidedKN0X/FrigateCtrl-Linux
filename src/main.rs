@@ -6,6 +6,7 @@ mod data;
 mod i18n;
 mod media;
 mod notify;
+mod ntfyctrl;
 mod rt;
 mod theme;
 mod ui;
@@ -42,6 +43,8 @@ fn main() -> glib::ExitCode {
         let p = data::prefs::load();
         theme::init("/com/vknxworks/FrigateCtrl", &p.theme, p.wallpaper_colour, p.reduce_transparency);
         install_actions(app);
+        // NtfyCtrl wakes FrigateCtrl for a push or a due check (see ntfyctrl.rs).
+        ntfyctrl::install_action(app, notify::on_wake);
         // Temporary shared clips from an earlier run go.
         std::thread::spawn(|| {
             data::clips::cleanup(false);
@@ -58,6 +61,12 @@ fn main() -> glib::ExitCode {
 }
 
 fn activate(app: &adw::Application, show: bool) {
+    // Started at login while NtfyCtrl does the background work: hand over (the registration is
+    // brought up to date, the own autostart entry goes) and end.
+    if !show && ui::window::Window::current().is_none() && ntfyctrl::in_use() {
+        notify::schedule();
+        return;
+    }
     if let Some(w) = ui::window::Window::current() {
         if show {
             w.present();
@@ -74,12 +83,18 @@ fn activate(app: &adw::Application, show: bool) {
 fn install_actions(app: &adw::Application) {
     // A tapped alert: that camera's History a few seconds before it (camera, start, review id, secret).
     let open = gio::SimpleAction::new("open-review", Some(glib::VariantTy::new("(sdss)").unwrap()));
-    open.connect_activate(|_, p| {
+    let a = app.clone();
+    open.connect_activate(move |_, p| {
         let Some((camera, time, review, secret)) = p.and_then(|v| v.get::<(String, f64, String, String)>()) else { return };
         if !notify::check_secret(&secret) || !data::prefs::camera_name_ok(&camera) {
             return;
         }
         notify::withdraw(&review);
+        // Tapped after the process that posted it ended (NtfyCtrl started FrigateCtrl for the tap):
+        // the window first; the route waits until it's ready.
+        if ui::window::Window::current().is_none() {
+            activate(&a, true);
+        }
         if let Some(w) = ui::window::Window::current() {
             w.present();
             w.open_route(&format!("review:{camera}:{time}"));

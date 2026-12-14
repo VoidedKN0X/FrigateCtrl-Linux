@@ -22,7 +22,7 @@ use serde_json::Value;
 use crate::api::{J, api, frigate};
 use crate::data::{lock, prefs, session};
 use crate::i18n::{f, t};
-use crate::rt;
+use crate::{ntfyctrl, rt};
 
 /// At most this many notifications per check, newest first; the rest are only marked as seen.
 const MAX_POSTS: usize = 8;
@@ -227,6 +227,16 @@ pub enum PushStatus {
 }
 
 pub fn push_status() -> PushStatus {
+    if ntfyctrl::in_use() {
+        // NtfyCtrl holds the stream: its state, in the same words.
+        let p = prefs::load();
+        let Some((server, topic)) = p.push_endpoint.as_deref().and_then(ntfyctrl::split_endpoint).filter(|_| p.notify_enabled && p.notify_push) else { return PushStatus::Off };
+        return match ntfyctrl::stream_state(&server, &topic).as_deref() {
+            Some("connected") => PushStatus::Connected,
+            Some("waiting") | Some("failed") => PushStatus::Unavailable,
+            _ => PushStatus::Connecting,
+        };
+    }
     PUSH_STATE.with(|p| p.get())
 }
 
@@ -269,7 +279,7 @@ pub fn post(n: &Note) {
     let cam = session::pretty(&r.camera);
     let title = f("{a0} · {a1}", &[("a0", &labels_text(r) as &dyn std::fmt::Display), ("a1", &cam as &dyn std::fmt::Display)]);
     let text = if n.test { t("Test notification from FrigateCtrl").to_string() } else { f("{a0} at {a1}", &[("a0", &cam as &dyn std::fmt::Display), ("a1", &time_text(r.start) as &dyn std::fmt::Display)]) };
-    let notif = gio::Notification::new(&title);
+    let mut notif = ntfyctrl::Note::new(&title);
     notif.set_body(Some(&text));
     let secret = secret();
     notif.set_default_action_and_target_value("app.open-review", Some(&(r.camera.clone(), r.start, r.id.clone(), secret.clone()).to_variant()));
@@ -294,7 +304,7 @@ pub fn post(n: &Note) {
         notif.add_button_with_target_value(t("Snooze 1 h"), "app.snooze-camera", Some(&target));
     }
     let id = notification_id(&r.id);
-    app.send_notification(Some(&id), &notif);
+    ntfyctrl::send(&app, Some(&id), &notif);
     POSTED.with(|p| {
         let mut p = p.borrow_mut();
         if !p.contains(&id) {
@@ -333,22 +343,25 @@ pub fn clean_pictures(all: bool) {
 /// A short message in place of a notification, gone after a few seconds.
 fn note(id: &str, text: &str) {
     let Some(app) = app() else { return };
-    let n = gio::Notification::new("FrigateCtrl");
+    let mut n = ntfyctrl::Note::new("FrigateCtrl");
     n.set_body(Some(text));
     n.set_icon(&gio::ThemedIcon::new(crate::APP_ID));
     n.set_priority(gio::NotificationPriority::Low);
-    app.send_notification(Some(id), &n);
+    ntfyctrl::send(&app, Some(id), &n);
     let id = id.to_string();
+    // Kept running until it's gone again (a process woken by NtfyCtrl would end sooner).
+    let hold = app.hold();
     glib::timeout_add_seconds_local_once(6, move || {
         if let Some(app) = gio::Application::default() {
-            app.withdraw_notification(&id);
+            ntfyctrl::withdraw(&app, &id);
         }
+        drop(hold);
     });
 }
 
 pub fn withdraw(review: &str) {
     if let Some(app) = app() {
-        app.withdraw_notification(&notification_id(review));
+        ntfyctrl::withdraw(&app, &notification_id(review));
     }
     let name: String = review.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '.').collect();
     let _ = std::fs::remove_file(pictures_dir().join(format!("{name}.img")));
@@ -364,11 +377,17 @@ pub fn mark_reviewed(camera: String, review: String, secret_in: String) {
     if !check_secret(&secret_in) || !review_id_ok(&review) {
         return;
     }
-    if session::login_sealed_away() {
-        note(&notification_id(&review), t("Unlock FrigateCtrl first to mark this reviewed"));
-        return;
-    }
+    // Kept running while Frigate is asked (a process NtfyCtrl started for the tap ends soon).
+    let hold = app().map(|a| a.hold());
     rt::spawn_local(async move {
+        let _hold = hold;
+        if crate::ui::window::Window::current().is_none() {
+            rt::run(session::load()).await;
+        }
+        if session::login_sealed_away() {
+            note(&notification_id(&review), t("Unlock FrigateCtrl first to mark this reviewed"));
+            return;
+        }
         let id = review.clone();
         let ok = rt::run(async move { tokio::time::timeout(std::time::Duration::from_secs(8), frigate::set_reviewed(vec![id], true)).await.map(|r| r.is_ok()).unwrap_or(false) }).await;
         if ok {
@@ -434,6 +453,14 @@ pub fn schedule() {
         }
     });
     let on = p.notify_enabled && session::configured();
+    if ntfyctrl::in_use() {
+        // NtfyCtrl listens and keeps the time; FrigateCtrl only checks when it's woken.
+        prefs::set_autostart(false);
+        start_push(false);
+        ntfyctrl::register(&registration(&p, on));
+        return;
+    }
+    ntfyctrl::unregister();
     prefs::set_autostart(on);
     if on {
         let every = p.notify_interval.max(15);
@@ -444,6 +471,57 @@ pub fn schedule() {
         TIMER.with(|t| t.replace(Some(id)));
     }
     start_push(on && p.notify_push);
+}
+
+/// What NtfyCtrl does for FrigateCtrl: the push topic and the check interval (as `schedule`).
+fn registration(p: &prefs::Prefs, on: bool) -> ntfyctrl::Registration {
+    let topics = if p.notify_push { p.push_endpoint.as_deref().and_then(ntfyctrl::split_endpoint).into_iter().collect() } else { vec![] };
+    ntfyctrl::Registration {
+        name: "FrigateCtrl",
+        enabled: on,
+        topics,
+        check_every_min: p.notify_interval.max(15),
+        // At login FrigateCtrl checked as soon as it had started.
+        first_check_after_s: 20,
+        extra_checks: vec![],
+        push_min_gap_s: 0,
+        resident: false,
+        background_args: vec![],
+        categories: vec![
+            ("alerts".into(), t("Alert").into(), true),
+            ("detections".into(), t("Detection").into(), p.notify_detections),
+        ],
+        settings_action: String::new(),
+    }
+}
+
+/// NtfyCtrl woke FrigateCtrl: a push on its topic (only a wake-up call, as from its own stream) or
+/// a background check. The check and its notifications are FrigateCtrl's own, as always.
+pub fn on_wake(trigger: ntfyctrl::Trigger, work: ntfyctrl::Work) {
+    let hint = match &trigger {
+        ntfyctrl::Trigger::Push { message, .. } => {
+            let p = prefs::update(|p| p.push_last = prefs::now_s());
+            if !p.notify_enabled || !p.notify_push {
+                return;
+            }
+            hint_from(message)
+        }
+        ntfyctrl::Trigger::Check | ntfyctrl::Trigger::CheckKind(_) => None,
+    };
+    rt::spawn_local(async move {
+        // Woken without a window (service mode): the login isn't loaded yet (the window loads it).
+        if crate::ui::window::Window::current().is_none() {
+            rt::run(session::load()).await;
+        }
+        if session::configured() {
+            let (_, notes) = rt::run(check(hint)).await;
+            for n in &notes {
+                post(n);
+            }
+            checked();
+        }
+        work.finish();
+    });
 }
 
 /// Logging out: checks stop, shown alerts and what was seen go.
@@ -457,7 +535,7 @@ pub fn sign_out() {
     if let Some(app) = app() {
         POSTED.with(|p| {
             for id in p.borrow().iter() {
-                app.withdraw_notification(id);
+                ntfyctrl::withdraw(&app, id);
             }
             p.borrow_mut().clear();
         });

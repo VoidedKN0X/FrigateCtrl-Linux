@@ -173,7 +173,7 @@ pub fn load() -> Prefs {
 
 pub fn save(p: &Prefs) {
     write_json(&path(), p);
-    set_autostart(p.notify_enabled && crate::data::session::configured());
+    set_autostart(p.notify_enabled && crate::data::session::configured() && !crate::ntfyctrl::in_use());
 }
 
 pub fn update(f: impl FnOnce(&mut Prefs)) -> Prefs {
