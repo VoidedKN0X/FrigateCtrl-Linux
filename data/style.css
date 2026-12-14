@@ -42,7 +42,8 @@ progressbar > trough > progress { background: var(--accent-bg-color); }
 
 /* Detail screens' top bars (CtrlSubTopBar): a 44 square back button with a thin edge, the title on the
    left (titleMedium: 18, semibold), an optional line under it. */
-headerbar.ctrl-backbar { padding: 10px 12px 10px 16px; min-height: 48px; background: var(--window-bg-color); box-shadow: none; }
+/* With the header bar's own 6 a side: the back square and the last action 20 from the edges. */
+headerbar.ctrl-backbar { padding: 10px 14px 10px 14px; min-height: 48px; background: var(--window-bg-color); box-shadow: none; }
 headerbar.ctrl-backbar .back-square { margin-right: 14px; min-width: 44px; min-height: 44px; padding: 0; border-radius: 14px; background: var(--card-bg-color); border: 1px solid var(--ctrl-border); }
 headerbar.ctrl-backbar .back-square image { -gtk-icon-size: 20px; }
 headerbar.ctrl-backbar .ctrl-square { margin-left: 8px; }
@@ -162,4 +163,6 @@ levelbar.meter.high block.filled { background: var(--st-alert); }
 row.error, row.error label.title { color: var(--destructive-color); }
 .you-name { font-size: 24px; font-weight: 700; letter-spacing: -0.5px; }
 /* The main tabs' top row (CtrlTopBar): the wordmark and the profile picture, no fill. */
-headerbar.tab-header { padding: 10px 14px 4px 16px; min-height: 52px; background: var(--window-bg-color); box-shadow: none; }
+/* With the header bar's own 6 a side: with the wordmark's 4, the wordmark 20 in, the last button 20 from the
+   right (20 on both sides, as on Android). */
+headerbar.tab-header { padding: 10px 14px 4px 10px; min-height: 52px; background: var(--window-bg-color); box-shadow: none; }
