@@ -181,8 +181,7 @@ notification settings), a share sheet (Share opens the app chooser for the clip 
 relaying two-way talk through a TURN server (only direct and STUN connections are used). **Colour from
 wallpaper**: Phosh offers apps no wallpaper colours (Material You), so FrigateCtrl works its tones out
 from the accent colour chosen in the phone's settings (libadwaita's system accent) the same way Android
-does from its own colour. **The tab bar's blur**: GTK can't blur what scrolls under a widget, so the bar
-is see-through in its tone without the blur. **The app icon** is the Android one on its dark tile: a
+does from its own colour. **The app icon** is the Android one on its dark tile: a
 desktop icon can't switch between the light and dark tile with the theme, and Phosh has no themed
 (monochrome) icons. **The Theme choice** (System, Light, Dark, Black) stays in Settings: Android
 follows the phone, and on Phosh some apps need their own choice.
