@@ -72,8 +72,16 @@ Everything FrigateCtrl for Android does, on a Linux phone:
   certificate is accepted after that. Plain http only after a clear warning
 - **Back up and restore settings** to a file that never holds the server address, a login or the PIN
   (the same file format as the Android app)
-- **Appearance**: System, Light, Dark or Black, colour from the system accent, reduce transparency;
-  the floating tab bar of the Ctrl apps, with the tabs in the header on wide screens
+- **Ctrl Tonal look**, as in FrigateCtrl 3.19 for Android: every screen built from deep tones of one
+  colour family (soft light ones in light mode), cards and settings lists as solid rounded blocks one
+  tone above the background with icons in small tiles, the floating pill tab bar (see-through in the
+  bar tone; the selected tab on a soft accent pill with its name; the tabs move into the header on wide
+  screens) and Android's back bars on detail screens. Light and dark follow Phosh's dark-style setting
+  or your choice (System, Light, Dark, Black). **Colour from wallpaper** (on by default) takes the tones
+  from the phone's accent colour, otherwise from FrigateCtrl's pink; **Reduce transparency** makes the
+  tab bar solid. Switches tick through feedbackd. The system fonts only (the phone's monospace font for
+  numbers, times and labels)
+- **A hidden easter egg** in Explore
 - **English, Dutch, French and German**, following your phone's language
 
 ## Getting started
@@ -151,7 +159,9 @@ Translations come from the Android app's strings:
 `python3 -I scripts/i18n.py table . <FrigateCtrl>/app/src/main/res` (with `data/i18n/manual-*.json`
 for the few strings only this version has).
 
-For checking screens on a device: `FRIGATECTRL_TAB=explore|exports|health`,
+For checking screens on a device: `FRIGATECTRL_TEST=1` (a test instance with its own app id and
+keyring items, so it never touches a running FrigateCtrl or its secrets; use it with temporary
+`XDG_CONFIG_HOME`/`XDG_DATA_HOME`/`XDG_CACHE_HOME`), `FRIGATECTRL_TAB=explore|exports|health`,
 `FRIGATECTRL_PAGE=you|settings|notifications|camera:<name>|history:<name>|wall:|birdseye|motion:<name>`,
 and `FRIGATECTRL_LOG=frigatectrl=debug`.
 
@@ -168,4 +178,11 @@ offer that to apps; Snooze still needs FrigateCtrl unlocked when its lock is on)
 notifications (Phosh shows the snapshot as the notification's icon), Android's notification
 permission and battery settings (Linux has neither; "Sound and importance" opens the phone's
 notification settings), a share sheet (Share opens the app chooser for the clip instead), and
-relaying two-way talk through a TURN server (only direct and STUN connections are used).
+relaying two-way talk through a TURN server (only direct and STUN connections are used). **Colour from
+wallpaper**: Phosh offers apps no wallpaper colours (Material You), so FrigateCtrl works its tones out
+from the accent colour chosen in the phone's settings (libadwaita's system accent) the same way Android
+does from its own colour. **The tab bar's blur**: GTK can't blur what scrolls under a widget, so the bar
+is see-through in its tone without the blur. **The app icon** is the Android one on its dark tile: a
+desktop icon can't switch between the light and dark tile with the theme, and Phosh has no themed
+(monochrome) icons. **The Theme choice** (System, Light, Dark, Black) stays in Settings: Android
+follows the phone, and on Phosh some apps need their own choice.

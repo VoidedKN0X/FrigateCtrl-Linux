@@ -1,34 +1,75 @@
-/* Ctrl series look (VKNXWorks), from the Android apps' Theme.kt. Colours come from theme-light.css / theme-dark.css. */
-/* Shapes: cards 22, hero 30, controls 14-16. */
-.card, list.boxed-list, .boxed-list { border-radius: 22px; }
-button:not(.circular):not(.flat):not(.pill) { border-radius: 14px; }
-entry, .entry { border-radius: 14px; }
+/* Ctrl Tonal (VKNXWorks), from FrigateCtrl for Android's CtrlTheme.kt, Tonal.kt, Island.kt and CtrlComponents.kt.
+   The colours are CSS variables written by src/theme.rs from the tones of one colour. */
+/* Shapes: cards and grouped lists 28 (Island), controls 14, fields 16, dialogs 26, menus 16. */
+.card, list.boxed-list, .boxed-list { border-radius: 28px; background: var(--card-bg-color); border: none; box-shadow: none; }
+list.boxed-list > row { border-color: var(--ctrl-divider); }
+button:not(.circular):not(.flat):not(.pill):not(.ctrl-chip):not(.ctrl-tab):not(.pin-key) { border-radius: 14px; }
+entry, .entry { border-radius: 16px; }
 .dim-label, .caption-muted { color: var(--ctrl-muted); opacity: 1; }
-/* The floating tab bar: flat glass (92%) with a hairline border, no blur or shadow. */
+/* Settings groups (SettingsKit.Group): the label 16 in from the card's edge. */
+preferencesgroup.ctrl-group > box > box.header { margin-left: 16px; margin-right: 16px; }
+preferencesgroup.ctrl-group > box > box.header label { font-family: monospace; font-weight: 400; font-size: 11px; letter-spacing: 0; color: var(--ctrl-muted); }
+/* Row icons in small rounded tiles (GroupRow: 36, corners 12, icon 18). */
+image.row-tile { min-width: 36px; min-height: 36px; border-radius: 12px; background: var(--ctrl-raised); -gtk-icon-size: 18px; color: alpha(var(--window-fg-color), 0.85); margin-right: 2px; }
+/* Switches (CtrlSwitch): 52 by 32, one solid accent when on with a white knob, the off tones when off. */
+switch { min-width: 44px; min-height: 24px; padding: 4px; border-radius: 999px; border: none; box-shadow: none; background: var(--ctrl-switch-off); }
+switch:checked { background: var(--accent-bg-color); }
+switch > slider { min-width: 24px; min-height: 24px; margin: 0; border-radius: 999px; border: none; box-shadow: none; background: var(--ctrl-knob-off); }
+switch:checked > slider { background: #FFFFFF; }
+switch:disabled { opacity: 0.45; }
+/* Dialogs (CtrlAlertDialog: surface, 26) and menus (CtrlDropdownMenu: surface, 16, no shadow). */
+dialog.alert > .dialog-contents, dialog.alert floating-sheet, dialog.alert > sheet { border-radius: 26px; }
+popover > contents { border-radius: 16px; box-shadow: none; border: 1px solid var(--ctrl-surface); }
+/* Main buttons (CtrlButton): the strong accent tone. */
+button.suggested-action { background: var(--ctrl-strong); color: var(--ctrl-on-strong); }
+progressbar > trough { background: var(--ctrl-track); }
+progressbar > trough > progress { background: var(--accent-bg-color); }
+
+/* The floating tab bar (CtrlBottomBar): a pill only as wide as its tabs, 60 tall, 28 above the bottom,
+   in the bar tone (42% see-through, solid with "Reduce transparency") with a thin edge and a soft shadow. */
 .ctrl-tabbar {
-  margin: 0 20px 14px 20px;
+  margin: 0 20px 28px 20px;
+  padding: 0 6px;
+  min-height: 60px;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--card-bg-color) 92%, transparent);
-  border: 1px solid var(--ctrl-border);
-  box-shadow: none;
+  background: var(--ctrl-bar);
+  border: 1px solid var(--ctrl-bar-edge);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
 }
-.ctrl-tabbar viewswitcher button { border-radius: 999px; }
-.ctrl-tabbar viewswitcher button:checked { background: var(--accent-bg-color); color: var(--accent-fg-color); }
+.ctrl-tab { min-width: 48px; min-height: 48px; padding: 0; margin: 6px 0; border-radius: 999px; background: transparent; color: var(--ctrl-muted); box-shadow: none; transition: background 200ms, color 200ms; }
+.ctrl-tab.selected { background: var(--ctrl-tab-fill); color: var(--ctrl-tab-ink); padding: 0 18px; }
+.ctrl-tab-label { font-weight: 600; font-size: 14px; }
+
+/* Detail screens' top bars (CtrlSubTopBar): a 44 square back button with a thin edge, the title on the
+   left (titleMedium: 18, semibold), an optional line under it. */
+headerbar.ctrl-backbar { padding: 10px 12px 10px 16px; min-height: 48px; background: var(--window-bg-color); box-shadow: none; }
+headerbar.ctrl-backbar .back-square { margin-right: 14px; min-width: 44px; min-height: 44px; padding: 0; border-radius: 14px; background: var(--card-bg-color); border: 1px solid var(--ctrl-border); }
+headerbar.ctrl-backbar .back-square image { -gtk-icon-size: 20px; }
+headerbar.ctrl-backbar .ctrl-square { margin-left: 8px; }
+.back-title { font-size: 18px; font-weight: 600; }
+.back-sub { font-family: monospace; font-size: 11px; color: var(--ctrl-muted); }
 
 /* FrigateCtrl */
 .mono { font-family: monospace; }
-.wordmark { font-weight: 600; font-size: 14px; color: var(--ctrl-muted); margin-left: 4px; }
+/* CtrlWordmark: "FrigateCtrl", titleSmall (15, semibold) in the muted tone. */
+.wordmark { font-weight: 600; font-size: 15px; color: var(--ctrl-muted); margin-left: 4px; }
 .accent { color: var(--accent-color); }
-.ctrl-label { font-family: monospace; font-size: 0.75em; font-weight: 600; letter-spacing: 0.06em; color: var(--ctrl-muted); }
+/* Section labels (CtrlType.Label): the system monospace font, 11, upper case. */
+.ctrl-label { font-family: monospace; font-size: 11px; font-weight: 400; letter-spacing: 0; color: var(--ctrl-muted); }
+.ctrl-label.strong { font-weight: 600; color: var(--window-fg-color); }
 .ctrl-label.accent { color: var(--accent-color); }
 .error { color: var(--error-color); }
-.tab-title { margin: 4px 0 8px 0; }
-.ctrl-card { border-radius: 22px; background: var(--card-bg-color); border: 1px solid var(--ctrl-border); }
+.tab-title { margin: 0 0 14px 0; }
+/* TabTitle: headlineSmall, semibold. */
+.tab-title-text { font-size: 24px; font-weight: 600; letter-spacing: -0.4px; }
+/* CtrlCard: a solid 28 block in the card tone, no edge. */
+.ctrl-card { border-radius: 28px; background: var(--card-bg-color); border: none; }
 .padded-card { padding: 16px; }
 .hero-card { padding: 8px 0; }
-.hero-number { font-size: 64px; font-weight: 800; letter-spacing: -0.04em; }
+/* CtrlType.HeroNumber: 64, bold, tight. */
+.hero-number { font-size: 64px; font-weight: 700; letter-spacing: -0.05em; }
 .hero-unit { font-size: 16px; font-weight: 600; }
-.stat-big { font-size: 30px; font-weight: 600; letter-spacing: -0.03em; }
+.stat-big { font-size: 30px; font-weight: 600; letter-spacing: -0.9px; }
 .stat-name { font-weight: 500; font-size: 15px; }
 .ctrl-dot { min-width: 8px; min-height: 8px; border-radius: 2px; background: currentColor; }
 .ctrl-dot.accent-dot, .ctrl-dot.live-dot, .ctrl-dot.rec-dot { background: var(--accent-bg-color); }
@@ -41,30 +82,33 @@ entry, .entry { border-radius: 14px; }
 .ctrl-label.inactive-dot { color: var(--ctrl-muted); }
 @keyframes pulse { from { opacity: 1; } to { opacity: 0.25; } }
 .ctrl-dot.pulse { animation: pulse 900ms ease-in-out infinite alternate; }
-.ctrl-chip { border-radius: 999px; padding: 4px 14px; min-height: 28px; background: var(--card-bg-color); border: 1px solid var(--ctrl-border); box-shadow: none; }
-.ctrl-chip:checked, .ctrl-chip.checked { background: var(--accent-bg-color); color: var(--accent-fg-color); border-color: var(--accent-bg-color); }
-.ctrl-square { min-width: 40px; min-height: 40px; padding: 0; border-radius: 14px; background: var(--ctrl-raised); }
+/* CtrlChip: 36 tall, fully round; the strong accent tone when selected. */
+.ctrl-chip { border-radius: 999px; padding: 0 14px; min-height: 36px; background: var(--card-bg-color); border: 1px solid var(--ctrl-border); box-shadow: none; font-weight: 500; }
+.ctrl-chip:checked, .ctrl-chip.checked { background: var(--ctrl-strong); color: var(--ctrl-on-strong); border-color: transparent; }
+/* CtrlSquareButton: 44, the card tone with a thin edge. */
+.ctrl-square { min-width: 44px; min-height: 44px; padding: 0; border-radius: 14px; background: var(--card-bg-color); border: 1px solid var(--ctrl-border); }
 .ctrl-square.accent-square, .video-button.accent-square { background: var(--accent-bg-color); color: var(--accent-fg-color); }
-.big-button { min-height: 48px; padding-left: 16px; padding-right: 16px; font-weight: 600; }
+/* CtrlButton: 56 tall, the strong accent tone. */
+.big-button { min-height: 56px; padding-left: 18px; padding-right: 18px; font-weight: 600; font-size: 16px; border-radius: 18px; }
 .badge-error { border-radius: 9px; padding: 3px 8px; background: color-mix(in srgb, var(--error-color) 16%, transparent); color: var(--error-color); font-family: monospace; font-size: 0.7em; font-weight: 600; }
 .error-box { border-radius: 16px; padding: 14px; background: color-mix(in srgb, var(--error-color) 12%, transparent); border: 1px solid color-mix(in srgb, var(--error-color) 40%, transparent); color: var(--error-color); }
 .setup-icon { min-width: 72px; min-height: 72px; border-radius: 24px; background: var(--accent-bg-color); color: var(--accent-fg-color); }
 .fingerprint { border-radius: 10px; padding: 10px; background: var(--ctrl-raised); }
 /* Profile picture. */
 .profile-button { padding: 2px; min-width: 0; min-height: 0; }
-.profile-face { min-width: 40px; min-height: 40px; border-radius: 14px; background: var(--card-bg-color); border: 1px solid var(--ctrl-border); color: var(--window-fg-color); font-weight: 600; font-size: 15px; }
+.profile-face { min-width: 44px; min-height: 44px; border-radius: 14px; background: var(--card-bg-color); border: 1px solid var(--ctrl-border); color: var(--window-fg-color); font-weight: 600; font-size: 15px; }
 .profile-dot { min-width: 10px; min-height: 10px; border-radius: 3px; background: var(--accent-bg-color); border: 2px solid var(--window-bg-color); margin: -4px; }
 .you-face { min-width: 68px; min-height: 68px; border-radius: 22px; background: var(--accent-bg-color); color: var(--accent-fg-color); font-size: 26px; font-weight: 700; }
 /* Cameras. */
-.camera-card { border-radius: 22px; background: var(--card-bg-color); border: 1px solid var(--ctrl-border); }
+.camera-card { border-radius: 28px; background: var(--card-bg-color); border: none; }
 .name-scrim { padding: 12px 14px; background: linear-gradient(to bottom, transparent, alpha(black, 0.85)); }
 .name-scrim.compact { padding: 8px 12px; }
 .camera-name { font-family: monospace; font-weight: 600; letter-spacing: 0.1em; font-size: 12px; color: #F4F5F7; }
-.live-label { font-family: monospace; font-size: 11px; color: #F472B6; }
+.live-label { font-family: monospace; font-size: 11px; color: var(--accent-bg-color); }
 .alert-badge { border-radius: 8px; padding: 4px 8px; background: var(--accent-bg-color); color: var(--accent-fg-color); font-family: monospace; font-size: 11px; font-weight: 600; }
 .scrim-badge { border-radius: 8px; padding: 5px 8px; background: rgba(8, 8, 10, 0.72); color: #F4F5F7; }
 /* Video. */
-.video-frame { border-radius: 22px; background: black; border: 1px solid var(--ctrl-border); }
+.video-frame { border-radius: 28px; background: black; border: none; }
 .video-box, .video-full { background: black; }
 .video-chip { border-radius: 10px; padding: 6px 10px; background: rgba(8, 8, 10, 0.72); color: #F4F5F7; font-family: monospace; font-size: 11px; font-weight: 600; letter-spacing: 0.1em; min-height: 0; box-shadow: none; }
 .video-button { min-width: 40px; min-height: 40px; padding: 0; border-radius: 12px; background: rgba(8, 8, 10, 0.72); color: #F4F5F7; margin: 2px; }
@@ -73,46 +117,49 @@ entry, .entry { border-radius: 14px; }
 .video-note-text { color: #B9C2CE; font-size: 11px; }
 .on-video { color: rgba(255, 255, 255, 0.9); }
 /* Docks. */
-.dock { border-radius: 30px; background: var(--card-bg-color); border: 1px solid var(--ctrl-border); padding-top: 6px; }
-.raised-button { min-height: 48px; padding: 0 14px; border-radius: 16px; background: var(--ctrl-raised); border: 1px solid var(--ctrl-border); font-weight: 600; }
+.dock { border-radius: 28px; background: var(--card-bg-color); border: none; padding-top: 6px; }
+.raised-button { min-height: 48px; padding: 0 14px; border-radius: 16px; background: var(--ctrl-raised); border: none; font-weight: 600; }
 .talk-button { min-height: 48px; padding: 0 18px 0 14px; border-radius: 16px; font-weight: 600; }
 .count-badge { border-radius: 7px; padding: 2px 6px; background: var(--accent-bg-color); color: var(--accent-fg-color); font-family: monospace; font-size: 11px; font-weight: 600; }
 .count-badge.corner { margin: 2px; font-size: 9px; padding: 1px 4px; }
-.ptz-pill { border-radius: 18px; padding: 4px; background: var(--ctrl-raised); border: 1px solid var(--ctrl-border); }
+.ptz-pill { border-radius: 18px; padding: 4px; background: var(--ctrl-raised); border: none; }
 .ptz-hold { min-width: 48px; min-height: 48px; border-radius: 14px; background: var(--card-bg-color); }
 .ptz-hold.pressed { background: var(--accent-bg-color); color: var(--accent-fg-color); }
-.joystick { border-radius: 999px; background: var(--ctrl-raised); border: 1px solid var(--ctrl-border); }
+.joystick { border-radius: 999px; background: var(--ctrl-raised); border: none; }
 /* History. */
 .timeline-frame { border-radius: 16px; border: 1px solid var(--ctrl-border); background: var(--window-bg-color); }
 .timeline-frame > border { border: none; }
 .time-big { font-family: monospace; font-size: 30px; font-weight: 600; letter-spacing: -0.02em; }
 .time-tenth { font-family: monospace; font-size: 18px; color: var(--ctrl-muted); margin-bottom: 3px; }
-.zoom-box { border-radius: 14px; background: var(--ctrl-raised); border: 1px solid var(--ctrl-border); }
+.zoom-box { border-radius: 14px; background: var(--ctrl-raised); border: none; }
 .zoom-box button { min-width: 36px; min-height: 36px; }
 .step-button { min-height: 40px; padding: 0 7px; border-radius: 14px; background: var(--ctrl-raised); font-family: monospace; font-size: 13px; font-weight: 500; }
 .step-outlined { min-height: 36px; padding: 0 10px; border-radius: 14px; background: none; border: 1px solid var(--ctrl-border); color: var(--ctrl-muted); font-family: monospace; font-size: 12px; }
-.speed-button { min-height: 36px; padding: 0 14px; border-radius: 14px; background: var(--accent-bg-color); color: var(--accent-fg-color); font-family: monospace; font-weight: 600; font-size: 13px; }
+.speed-button { min-height: 36px; padding: 0 14px; border-radius: 14px; background: var(--ctrl-strong); color: var(--ctrl-on-strong); font-family: monospace; font-weight: 600; font-size: 13px; }
 .play-button { min-width: 64px; min-height: 64px; border-radius: 22px; background: var(--accent-bg-color); color: var(--accent-fg-color); }
 .play-button.small { min-width: 44px; min-height: 44px; border-radius: 14px; }
 .clip-bar { border-radius: 16px; padding: 6px 4px 6px 16px; background: var(--accent-bg-color); color: var(--accent-fg-color); }
 .clip-bar button { color: var(--accent-fg-color); }
 .watch-bar { border-radius: 16px; padding: 6px 4px 6px 14px; background: var(--ctrl-raised); }
-.event-row { padding: 10px 16px; background: var(--card-bg-color); border-top: 1px solid var(--ctrl-border); }
+.event-row { padding: 10px 16px; background: var(--card-bg-color); border-top: 1px solid var(--ctrl-divider); }
 .event-row.swiping { background: var(--accent-bg-color); color: var(--accent-fg-color); }
 .event-thumb, .object-thumb { border-radius: 12px; background: var(--ctrl-raised); }
-.object-thumb { border: 1px solid var(--ctrl-border); border-radius: 16px; }
-.list-row { padding: 10px 0; border-top: 1px solid var(--ctrl-border); }
-.hit-row { border-radius: 16px; padding: 12px 14px; background: var(--card-bg-color); }
-.ctrl-progress trough { min-height: 3px; border-radius: 3px; background: var(--ctrl-raised); }
+.object-thumb { border: none; border-radius: 16px; }
+.list-row { padding: 10px 0; border-top: 1px solid var(--ctrl-divider); }
+.hit-row { border-radius: 22px; padding: 12px 14px; background: var(--card-bg-color); }
+.ctrl-progress trough { min-height: 3px; border-radius: 3px; background: var(--ctrl-track); }
 .ctrl-progress progress { min-height: 3px; border-radius: 3px; background: var(--accent-color); }
-levelbar.meter trough { min-height: 6px; border-radius: 6px; background: var(--ctrl-raised); }
+levelbar.meter trough { min-height: 6px; border-radius: 6px; background: var(--ctrl-track); }
 levelbar.meter block.filled { border-radius: 6px; background: var(--window-fg-color); }
 levelbar.meter.mid block.filled { background: var(--st-detection); }
 levelbar.meter.high block.filled { background: var(--st-alert); }
 /* Lock. */
 .lock-bg { background: var(--window-bg-color); }
-.lock-brand { font-family: monospace; font-size: 0.75em; letter-spacing: 0.18em; color: var(--ctrl-muted); }
+.lock-brand { font-family: monospace; font-size: 11px; letter-spacing: 0.18em; color: var(--ctrl-muted); }
 .pin-key { min-width: 72px; min-height: 60px; font-size: 1.5em; font-weight: 600; border-radius: 22px; }
-.pin-dot { min-width: 12px; min-height: 12px; border-radius: 99px; border: 2px solid var(--ctrl-muted); }
+.pin-dot { min-width: 12px; min-height: 12px; border-radius: 99px; border: 2px solid var(--ctrl-pin-empty); }
 .pin-dot.filled { background: var(--accent-bg-color); border-color: var(--accent-bg-color); }
 row.error, row.error label.title { color: var(--destructive-color); }
+.you-name { font-size: 24px; font-weight: 700; letter-spacing: -0.5px; }
+/* The main tabs' top row (CtrlTopBar): the wordmark and the profile picture, no fill. */
+headerbar.tab-header { padding: 10px 14px 4px 16px; min-height: 52px; background: var(--window-bg-color); box-shadow: none; }

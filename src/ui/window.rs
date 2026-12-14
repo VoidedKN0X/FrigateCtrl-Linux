@@ -204,9 +204,7 @@ impl Window {
     }
 
     pub fn start(&self, show: bool) {
-        let (p, h) = util::page("FrigateCtrl", &util::spinner());
-        h.set_show_title(false);
-        self.0.nav.replace(&[p]);
+        self.0.nav.replace(&[util::bare_page("FrigateCtrl", &util::spinner())]);
         let this = self.clone();
         crate::notify::on_checked(move || this.refresh_all());
         let this = self.clone();
@@ -218,7 +216,7 @@ impl Window {
             }
             if !show {
                 // Started at login for alerts: nothing to draw until the window is opened.
-                this.0.nav.replace(&[util::page("FrigateCtrl", &gtk::Box::new(gtk::Orientation::Vertical, 0)).0]);
+                this.0.nav.replace(&[util::bare_page("FrigateCtrl", &gtk::Box::new(gtk::Orientation::Vertical, 0))]);
                 if !session::configured() {
                     this.show_setup(false);
                 } else if lock::enabled() {

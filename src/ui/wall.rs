@@ -16,11 +16,9 @@ use crate::ui::{img, util};
 const WALL_LIVE_MAX: usize = 6;
 
 pub fn page(win: &Window, birdseye: bool, group: Option<String>) -> adw::NavigationPage {
-    let header = adw::HeaderBar::new();
-    let tbox = util::vbox(2);
-    tbox.append(&util::line(if birdseye { t("Birdseye") } else { t("Live wall") }, &["heading"]));
-    tbox.append(&util::line(&t("LIVE").to_uppercase(), &["ctrl-label"]));
-    header.set_title_widget(Some(&tbox));
+    let bar = util::BackBar::new(if birdseye { t("Birdseye") } else { t("Live wall") });
+    bar.subtitle(&t("LIVE").to_uppercase());
+    let header = bar.hb.clone();
     let body = util::vbox(10);
     util::margins(&body, 4, 16, 16);
     let tv = adw::ToolbarView::new();

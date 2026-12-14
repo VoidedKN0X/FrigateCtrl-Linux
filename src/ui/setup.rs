@@ -241,11 +241,7 @@ pub fn page(win: &Window, editing: bool) -> adw::NavigationPage {
     }
 
     let clamp = adw::Clamp::builder().maximum_size(520).child(&col).build();
-    let (p, h) = util::page(if editing { t("Server settings") } else { "FrigateCtrl" }, &util::scroll(&clamp));
-    if !editing {
-        h.set_show_back_button(false);
-        h.set_show_title(false);
-    }
+    let p = if editing { util::page(t("Server settings"), &util::scroll(&clamp)).0 } else { util::bare_page("FrigateCtrl", &util::scroll(&clamp)) };
     p.set_tag(Some(if editing { "setup-edit" } else { "setup" }));
     p
 }

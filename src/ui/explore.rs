@@ -329,7 +329,7 @@ fn object_sheet(ex: &Rc<Ex>, o: &frigate::Tracked) {
     });
     col.append(&b);
     let tv = adw::ToolbarView::new();
-    tv.add_top_bar(&adw::HeaderBar::new());
+    tv.add_top_bar(&util::sheet_bar(&d, ""));
     tv.set_content(Some(&util::scroll(&col)));
     d.set_child(Some(&tv));
     d.set_content_height(680);

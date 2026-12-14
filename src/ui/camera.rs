@@ -180,17 +180,14 @@ pub fn page(win: &Window, camera: &str) -> adw::NavigationPage {
     let live = Live::new(camera, camera, p.start_muted, true);
     let zoom = Zoom::new(live.widget());
     // ---- header ----
-    let header = adw::HeaderBar::new();
-    let tbox = util::vbox(2);
-    tbox.append(&util::line(&session::pretty(camera), &["heading"]));
+    let bar = util::BackBar::new(&session::pretty(camera));
+    let header = bar.hb.clone();
     let sub_row = util::hbox(6);
-    sub_row.set_halign(gtk::Align::Center);
     sub_row.append(&util::dot("accent-dot"));
     let subtitle = util::label(&t("Live").to_uppercase(), &["ctrl-label", "accent"]);
     subtitle.set_wrap(false);
     sub_row.append(&subtitle);
-    tbox.append(&sub_row);
-    header.set_title_widget(Some(&tbox));
+    bar.subtitle_widget(&sub_row);
     let tune = util::square("frigate-tune-symbolic", t("Camera settings"));
     header.pack_end(&tune);
     let stream_button = gtk::MenuButton::builder().icon_name("frigate-hq-symbolic").tooltip_text(t("Stream")).visible(false).build();
@@ -609,7 +606,7 @@ fn toggles_sheet(s: &Rc<Screen>) {
     let s2 = s.clone();
     d.connect_closed(move |_| s2.toggle_listeners.borrow_mut().clear());
     let tv = adw::ToolbarView::new();
-    tv.add_top_bar(&adw::HeaderBar::new());
+    tv.add_top_bar(&util::sheet_bar(&d, ""));
     tv.set_content(Some(&col));
     d.set_child(Some(&tv));
     util::present(&d);

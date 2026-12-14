@@ -32,11 +32,9 @@ struct Ms {
 }
 
 pub fn page(_win: &Window, camera: &str, on_open: Rc<dyn Fn(f64)>) -> adw::NavigationPage {
-    let header = adw::HeaderBar::new();
-    let tbox = util::vbox(2);
-    tbox.append(&util::line(&session::pretty(camera), &["heading"]));
-    tbox.append(&util::line(&t("Motion search").to_uppercase(), &["ctrl-label"]));
-    header.set_title_widget(Some(&tbox));
+    let bar = util::BackBar::new(&session::pretty(camera));
+    bar.subtitle(&t("Motion search").to_uppercase());
+    let header = bar.hb.clone();
     let col = util::vbox(10);
     util::margins(&col, 4, 16, 16);
     // The picture, with the rectangle on top.

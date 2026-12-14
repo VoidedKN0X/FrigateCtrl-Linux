@@ -20,21 +20,27 @@ static BACKGROUND: AtomicBool = AtomicBool::new(false);
 
 pub const APP_ID: &str = "com.vknxworks.FrigateCtrl";
 
+/// The application id in use: FRIGATECTRL_TEST=1 runs a test instance under its own id (own D-Bus
+/// name and keyring items), so it never talks to your running FrigateCtrl or its secrets.
+pub fn app_id() -> &'static str {
+    static ID: std::sync::OnceLock<&'static str> = std::sync::OnceLock::new();
+    ID.get_or_init(|| if std::env::var("FRIGATECTRL_TEST").is_ok_and(|v| v == "1") { "com.vknxworks.FrigateCtrl.Test" } else { APP_ID })
+}
+
 fn main() -> glib::ExitCode {
     tracing_subscriber::fmt()
         .with_env_filter(tracing_subscriber::EnvFilter::try_from_env("FRIGATECTRL_LOG").unwrap_or_else(|_| "warn,frigatectrl=info".into()))
         .init();
     let _ = rt::rt();
     gio::resources_register_include!("frigatectrl.gresource").expect("bundled resources");
-    let app = adw::Application::builder().application_id(APP_ID).build();
+    let app = adw::Application::builder().application_id(app_id()).build();
     app.connect_startup(|app| {
         // Icons ship inside the binary, so the phone's icon theme needn't have them.
         if let Some(d) = gtk::gdk::Display::default() {
             gtk::IconTheme::for_display(&d).add_resource_path("/com/vknxworks/FrigateCtrl/icons");
         }
         let p = data::prefs::load();
-        theme::init("/com/vknxworks/FrigateCtrl", &p.theme);
-        theme::set_options(p.system_accent, p.reduce_transparency);
+        theme::init("/com/vknxworks/FrigateCtrl", &p.theme, p.wallpaper_colour, p.reduce_transparency);
         install_actions(app);
         // Temporary shared clips from an earlier run go.
         std::thread::spawn(|| {

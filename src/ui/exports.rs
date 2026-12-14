@@ -355,11 +355,9 @@ fn delete(tab: &Rc<Tab>, e: &frigate::Export) {
 /// Plays a server export, with the usual controls.
 pub fn player_page(e: &frigate::Export) -> adw::NavigationPage {
     let pic = img::picture(false);
-    let header = adw::HeaderBar::new();
-    let tbox = util::vbox(2);
-    tbox.append(&util::line(&if e.name.trim().is_empty() { session::pretty(&e.camera) } else { e.name.clone() }, &["heading"]));
-    tbox.append(&util::line(&session::pretty(&e.camera).to_uppercase(), &["ctrl-label"]));
-    header.set_title_widget(Some(&tbox));
+    let bar = util::BackBar::new(&if e.name.trim().is_empty() { session::pretty(&e.camera) } else { e.name.clone() });
+    bar.subtitle(&session::pretty(&e.camera).to_uppercase());
+    let header = bar.hb.clone();
     let video = gtk::Overlay::new();
     video.add_css_class("video-full");
     video.set_child(Some(&pic));

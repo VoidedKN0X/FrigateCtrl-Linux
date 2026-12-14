@@ -42,7 +42,7 @@ pub fn page(win: &Window) -> adw::NavigationPage {
     who.set_hexpand(true);
     let host = s.host();
     let name = if !s.username.trim().is_empty() { s.username.trim().to_string() } else if host.is_empty() { t("Not set").to_string() } else { host.clone() };
-    who.append(&util::line(&name, &["title-2"]));
+    who.append(&util::line(&name, &["you-name"]));
     let sub = util::label("", &["mono", "dim-label"]);
     let first = if !s.username.trim().is_empty() { host.clone() } else { t("No login").to_string() };
     sub.set_text(&first);
@@ -75,7 +75,7 @@ pub fn page(win: &Window) -> adw::NavigationPage {
     g.add(&util::nav_row(Some("frigate-tune-symbolic"), t("Settings"), Some(t("Appearance, privacy and security, cameras, live view and history")), move || w.push(&crate::ui::settings::page(&w))));
     let out = adw::ActionRow::builder().title(t("Log out")).activatable(true).build();
     out.add_css_class("error");
-    out.add_prefix(&gtk::Image::from_icon_name("system-log-out-symbolic"));
+    out.add_prefix(&util::row_tile("system-log-out-symbolic"));
     let w = win.clone();
     out.connect_activated(move |_| {
         let w = w.clone();
@@ -103,6 +103,13 @@ pub fn page(win: &Window) -> adw::NavigationPage {
     let sf = util::label("TELEMETRY-FREE · LINUX · ARM64", &["ctrl-label"]);
     sf.set_xalign(0.5);
     col.append(&sf);
-    let (p, _) = util::page(t("You"), &util::scroll(&util::clamp(&col)));
-    p
+    // Close button and a centred mono label, as in every Ctrl app's profile page.
+    let bar = util::BackBar::new("");
+    bar.title.set_visible(false);
+    bar.back.set_icon_name("window-close-symbolic");
+    bar.hb.set_title_widget(Some(&util::section_label(t("You"))));
+    let tv = adw::ToolbarView::new();
+    tv.add_top_bar(&bar.hb);
+    tv.set_content(Some(&util::scroll(&util::clamp(&col))));
+    adw::NavigationPage::builder().title(t("You")).child(&tv).build()
 }

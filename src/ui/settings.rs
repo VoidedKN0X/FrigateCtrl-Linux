@@ -41,14 +41,6 @@ pub fn page(win: &Window) -> adw::NavigationPage {
         prefs::update(|p| p.theme = k.into());
         crate::theme::apply(k);
     }));
-    g.add(&util::switch_row(Some("applications-graphics-symbolic"), t("Colour from wallpaper"), Some(t("Use your wallpaper's colour as the accent instead of this app's own")), p.system_accent, |on| {
-        let p = prefs::update(|p| p.system_accent = on);
-        crate::theme::set_options(p.system_accent, p.reduce_transparency);
-    }));
-    g.add(&util::switch_row(Some("view-dual-symbolic"), t("Reduce transparency"), Some(t("Solid panels instead of glass, nothing blurred")), p.reduce_transparency, |on| {
-        let p = prefs::update(|p| p.reduce_transparency = on);
-        crate::theme::set_options(p.system_accent, p.reduce_transparency);
-    }));
     col.append(&g);
     // Notifications.
     let g = util::group(Some(t("Notifications")));
@@ -104,6 +96,15 @@ pub fn page(win: &Window) -> adw::NavigationPage {
             prefs::update(|p| p.lock_after = prefs::LOCK_AGAIN[i as usize].0);
         }));
     }
+    // As on Android, the look's two switches sit at the end of this group.
+    g.add(&util::switch_row(Some("applications-graphics-symbolic"), t("Colour from wallpaper"), Some(t("Use your wallpaper's colour as the accent instead of this app's own")), p.wallpaper_colour, |on| {
+        let p = prefs::update(|p| p.wallpaper_colour = on);
+        crate::theme::set_options(p.wallpaper_colour, p.reduce_transparency);
+    }));
+    g.add(&util::switch_row(Some("view-dual-symbolic"), t("Reduce transparency"), Some(t("Solid panels instead of glass, nothing blurred")), p.reduce_transparency, |on| {
+        let p = prefs::update(|p| p.reduce_transparency = on);
+        crate::theme::set_options(p.wallpaper_colour, p.reduce_transparency);
+    }));
     b.append(&g);
     b.append(&footer(t("FrigateCtrl has no analytics or tracking. It only talks to your own Frigate server.")));
     col.append(&b);

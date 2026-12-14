@@ -107,13 +107,90 @@ pub fn clamp(child: &impl IsA<gtk::Widget>) -> adw::Clamp {
     adw::Clamp::builder().maximum_size(760).tightening_threshold(600).child(child).build()
 }
 
-/// A page with a header bar (back button included) and `child` under it.
+/// A page with Android's CtrlSubTopBar (square back button, the title on the left) and `child` under
+/// it. Actions go on the returned bar's end (pack_end).
 pub fn page(title: &str, child: &impl IsA<gtk::Widget>) -> (adw::NavigationPage, adw::HeaderBar) {
-    let header = adw::HeaderBar::new();
+    let bar = BackBar::new(title);
+    let tv = adw::ToolbarView::new();
+    tv.add_top_bar(&bar.hb);
+    tv.set_content(Some(child));
+    (adw::NavigationPage::builder().title(title).child(&tv).build(), bar.hb)
+}
+
+/// A page without a top bar's title or back button (first sign-in, loading).
+pub fn bare_page(title: &str, child: &impl IsA<gtk::Widget>) -> adw::NavigationPage {
+    let header = adw::HeaderBar::builder().show_title(false).show_back_button(false).css_classes(["ctrl-backbar"]).build();
     let tv = adw::ToolbarView::new();
     tv.add_top_bar(&header);
     tv.set_content(Some(child));
-    (adw::NavigationPage::builder().title(title).child(&tv).build(), header)
+    adw::NavigationPage::builder().title(title).child(&tv).build()
+}
+
+/// A detail screen's top bar (CtrlSubTopBar): a 44 square back button with a thin edge, then the
+/// title (titleMedium) on the left with an optional line under it, and actions on the right (pack_end).
+#[derive(Clone)]
+pub struct BackBar {
+    pub hb: adw::HeaderBar,
+    pub back: gtk::Button,
+    pub title: gtk::Label,
+    /// The column under the title, for a subtitle line (a label, or a dot and a label).
+    pub sub: gtk::Box,
+}
+
+impl BackBar {
+    /// Goes back a page (navigation.pop).
+    pub fn new(title: &str) -> BackBar {
+        let hb = adw::HeaderBar::builder().show_back_button(false).show_start_title_buttons(false).show_end_title_buttons(false).css_classes(["ctrl-backbar"]).build();
+        hb.set_title_widget(Some(&gtk::Box::new(gtk::Orientation::Horizontal, 0)));
+        let back = gtk::Button::builder().icon_name("go-previous-symbolic").tooltip_text(t("Back")).css_classes(["back-square"]).valign(gtk::Align::Center).build();
+        back.set_action_name(Some("navigation.pop"));
+        hb.pack_start(&back);
+        let tl = gtk::Label::builder().label(title).xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["back-title"]).build();
+        let sub = vbox(0);
+        sub.set_visible(false);
+        let tb = vbox(1);
+        tb.set_valign(gtk::Align::Center);
+        tb.append(&tl);
+        tb.append(&sub);
+        hb.pack_start(&tb);
+        BackBar { hb, back, title: tl, sub }
+    }
+
+    /// A mono line under the title; returns the label so it can change later.
+    pub fn subtitle(&self, text: &str) -> gtk::Label {
+        let l = line(text, &["back-sub"]);
+        self.sub.append(&l);
+        self.sub.set_visible(true);
+        l
+    }
+
+    /// A custom line under the title (a status dot and a label).
+    pub fn subtitle_widget(&self, w: &impl IsA<gtk::Widget>) {
+        self.sub.append(w);
+        self.sub.set_visible(true);
+    }
+
+    /// Closes a dialog instead of going back a page.
+    pub fn closes(&self, d: &adw::Dialog) {
+        self.back.set_action_name(None);
+        self.back.set_icon_name("window-close-symbolic");
+        self.back.set_tooltip_text(Some(t("Close")));
+        let d = d.downgrade();
+        self.back.connect_clicked(move |_| {
+            if let Some(d) = d.upgrade() {
+                d.close();
+            }
+        });
+    }
+}
+
+/// A sheet's top bar: the close button and an optional title, as in [BackBar].
+pub fn sheet_bar(d: &adw::Dialog, title: &str) -> adw::HeaderBar {
+    let title = if title.is_empty() { d.title().to_string() } else { title.to_string() };
+    let b = BackBar::new(&title);
+    b.title.set_visible(!title.is_empty());
+    b.closes(d);
+    b.hb
 }
 
 pub fn spinner() -> gtk::Widget {
@@ -262,13 +339,23 @@ pub fn on_pull(s: &gtk::ScrolledWindow, f: impl Fn() + 'static) {
     });
 }
 
-/// A titled group of rows, as in the settings of every Ctrl app.
+/// A titled group of rows, as in the settings of every Ctrl app (SettingsKit.Group): the mono
+/// upper-case label above, the rows in a 28 px block of the card tone.
 pub fn group(title: Option<&str>) -> adw::PreferencesGroup {
     let g = adw::PreferencesGroup::new();
     if let Some(t) = title {
-        g.set_title(&glib::markup_escape_text(t));
+        g.set_title(&glib::markup_escape_text(&t.to_uppercase()));
     }
+    g.add_css_class("ctrl-group");
     g
+}
+
+/// A row's icon in its small rounded tile (GroupRow: 36, corners 12, the raised tone).
+pub fn row_tile(name: &str) -> gtk::Image {
+    let i = gtk::Image::from_icon_name(name);
+    i.add_css_class("row-tile");
+    i.set_valign(gtk::Align::Center);
+    i
 }
 
 /// A row that opens something: icon, title, subtitle, chevron.
@@ -278,7 +365,7 @@ pub fn nav_row(icon: Option<&str>, title: &str, subtitle: Option<&str>, f: impl 
         r.set_subtitle(&glib::markup_escape_text(s));
     }
     if let Some(i) = icon {
-        r.add_prefix(&gtk::Image::from_icon_name(i));
+        r.add_prefix(&row_tile(i));
     }
     r.add_suffix(&gtk::Image::from_icon_name("go-next-symbolic"));
     r.connect_activated(move |_| f());
@@ -293,7 +380,7 @@ pub fn info_row(icon: Option<&str>, title: &str, subtitle: Option<&str>) -> adw:
         r.set_subtitle_selectable(true);
     }
     if let Some(i) = icon {
-        r.add_prefix(&gtk::Image::from_icon_name(i));
+        r.add_prefix(&row_tile(i));
     }
     r
 }
@@ -304,9 +391,13 @@ pub fn switch_row(icon: Option<&str>, title: &str, subtitle: Option<&str>, on: b
         r.set_subtitle(&glib::markup_escape_text(s));
     }
     if let Some(i) = icon {
-        r.add_prefix(&gtk::Image::from_icon_name(i));
+        r.add_prefix(&row_tile(i));
     }
-    r.connect_active_notify(move |r| f(r.is_active()));
+    r.connect_active_notify(move |r| {
+        // A light tick when flipped, like the system switches (islandToggle).
+        haptic(if r.is_active() { "button-pressed" } else { "button-released" });
+        f(r.is_active())
+    });
     r
 }
 
@@ -314,7 +405,7 @@ pub fn switch_row(icon: Option<&str>, title: &str, subtitle: Option<&str>, on: b
 pub fn choice_row(icon: Option<&str>, title: &str, options: &[&str], selected: u32, f: impl Fn(u32) + 'static) -> adw::ComboRow {
     let r = adw::ComboRow::builder().title(glib::markup_escape_text(title)).model(&gtk::StringList::new(options)).selected(selected).build();
     if let Some(i) = icon {
-        r.add_prefix(&gtk::Image::from_icon_name(i));
+        r.add_prefix(&row_tile(i));
     }
     r.connect_selected_notify(move |r| f(r.selected()));
     r
@@ -430,17 +521,16 @@ pub fn wordmark() -> gtk::Label {
     l
 }
 
-/// The hero card: a label, a big number or text, and a trailing label.
+/// The hero (CtrlHeroCard): no box, a semibold mono label row in the text colour over a big number.
 pub fn hero(label: &str, trailing: &str, content: &impl IsA<gtk::Widget>) -> gtk::Box {
-    let b = vbox(6);
+    let b = vbox(14);
     b.add_css_class("hero-card");
     let top = hbox(8);
-    let l = section_label(label);
-    l.add_css_class("on-accent");
+    let l = line(label, &["ctrl-label", "strong"]);
     l.set_hexpand(true);
     top.append(&l);
-    let tr = self::label(&trailing.to_uppercase(), &["ctrl-label"]);
-    tr.set_wrap(false);
+    let tr = line(trailing, &["ctrl-label", "strong"]);
+    tr.set_ellipsize(gtk::pango::EllipsizeMode::None);
     top.append(&tr);
     b.append(&top);
     b.append(content);
@@ -558,11 +648,16 @@ pub fn fmt1(v: f64) -> String {
 
 /// A short haptic tick through feedbackd (the phone's vibration motor), without sound.
 pub fn haptic_tick() {
+    haptic("button-pressed");
+}
+
+/// A feedbackd event (button-pressed, button-released), vibration only.
+pub fn haptic(event: &'static str) {
     use gtk::gio;
-    gio::bus_get(gio::BusType::Session, gio::Cancellable::NONE, |c| {
+    gio::bus_get(gio::BusType::Session, gio::Cancellable::NONE, move |c| {
         let Ok(c) = c else { return };
         let hints: std::collections::HashMap<String, glib::Variant> = [("profile".to_string(), "quiet".to_variant())].into_iter().collect();
-        let args = (crate::APP_ID, "button-pressed", hints, -1i32).to_variant();
+        let args = (crate::app_id(), event, hints, -1i32).to_variant();
         c.call(Some("org.sigxcpu.Feedback"), "/org/sigxcpu/Feedback", "org.sigxcpu.Feedback", "TriggerFeedback", Some(&args), None, gio::DBusCallFlags::NONE, 1000, gio::Cancellable::NONE, |_| {});
     });
 }

@@ -26,7 +26,7 @@ async fn keyring() -> Option<&'static oo7::Keyring> {
 }
 
 fn attrs(kind: &str) -> HashMap<&str, &str> {
-    HashMap::from([("application", "com.vknxworks.FrigateCtrl"), ("kind", kind)])
+    HashMap::from([("application", crate::app_id()), ("kind", kind)])
 }
 
 pub async fn get(kind: &str) -> Option<Vec<u8>> {

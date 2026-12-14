@@ -2,8 +2,6 @@
 <gresources>
   <gresource prefix="/com/vknxworks/FrigateCtrl">
     <file alias="style.css">style.css</file>
-    <file alias="theme-light.css">theme-light.css</file>
-    <file alias="theme-dark.css">theme-dark.css</file>
   </gresource>
   <gresource prefix="/com/vknxworks/FrigateCtrl/icons/scalable/actions">
     <file preprocess="xml-stripblanks" alias="frigate-bell-symbolic.svg">icons/scalable/actions/frigate-bell-symbolic.svg</file>

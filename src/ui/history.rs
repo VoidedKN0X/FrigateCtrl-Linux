@@ -572,14 +572,9 @@ pub fn page(win: &Window, camera: &str, start_at: Option<f64>) -> adw::Navigatio
     frame.set_margin_start(16);
     frame.set_margin_end(16);
     // ---- header ----
-    let header = adw::HeaderBar::new();
-    let tbox = util::vbox(2);
-    tbox.append(&util::line(&session::pretty(camera), &["heading"]));
-    let hsub = util::label(&t("History").to_uppercase(), &["ctrl-label"]);
-    hsub.set_wrap(false);
-    hsub.set_ellipsize(gtk::pango::EllipsizeMode::End);
-    tbox.append(&hsub);
-    header.set_title_widget(Some(&tbox));
+    let bar = util::BackBar::new(&session::pretty(camera));
+    bar.subtitle(&t("History").to_uppercase());
+    let header = bar.hb.clone();
     let events_btn = util::square("view-list-symbolic", t("Events"));
     let eo = gtk::Overlay::new();
     eo.set_child(Some(&events_btn));
@@ -1119,7 +1114,7 @@ fn events_sheet(h: &Rc<Hist>) {
     });
     draw();
     let tv = adw::ToolbarView::new();
-    tv.add_top_bar(&adw::HeaderBar::new());
+    tv.add_top_bar(&util::sheet_bar(&d, ""));
     tv.set_content(Some(&col));
     d.set_child(Some(&tv));
     util::present(&d);

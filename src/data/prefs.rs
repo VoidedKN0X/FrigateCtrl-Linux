@@ -13,9 +13,11 @@ pub struct Prefs {
     // Appearance
     /// "system", "light", "dark" or "black".
     pub theme: String,
-    /// "Colour from wallpaper": the phone's accent instead of FrigateCtrl's pink.
-    pub system_accent: bool,
-    /// Solid panels instead of glass.
+    /// "Colour from wallpaper" (on by default since Ctrl Island): the tones come from the phone's
+    /// accent colour instead of FrigateCtrl's pink. A new key, so the old switch (off by default
+    /// before) doesn't carry over, as on Android.
+    pub wallpaper_colour: bool,
+    /// A solid tab bar instead of a see-through one.
     pub reduce_transparency: bool,
     // Cameras
     /// 0 = automatic, otherwise a fixed number of columns (1-3).
@@ -67,7 +69,7 @@ impl Default for Prefs {
     fn default() -> Self {
         Self {
             theme: "system".into(),
-            system_accent: false,
+            wallpaper_colour: true,
             reduce_transparency: false,
             grid_columns: 0,
             thumb_refresh: 4,

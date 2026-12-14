@@ -248,7 +248,7 @@ fn push_section(win: &Window, p: &prefs::Prefs) -> gtk::Widget {
     if !p.notify_push {
         // The ntfy server to use (ntfy.sh, or your own).
         let e = adw::EntryRow::builder().title(t("ntfy server")).text(&p.push_server).show_apply_button(true).build();
-        e.add_prefix(&gtk::Image::from_icon_name("network-server-symbolic"));
+        e.add_prefix(&util::row_tile("network-server-symbolic"));
         e.connect_apply(|e| {
             let raw = e.text().trim().trim_end_matches('/').to_string();
             let s = if api::has_scheme(&raw) { raw } else { format!("https://{raw}") };
@@ -279,7 +279,7 @@ fn push_section(win: &Window, p: &prefs::Prefs) -> gtk::Widget {
             }
         }
         let row = adw::ActionRow::builder().title(t("Send a test push")).subtitle(t("Posts to your push address, like your forwarder will; FrigateCtrl then checks Frigate")).activatable(true).build();
-        row.add_prefix(&gtk::Image::from_icon_name("mail-send-symbolic"));
+        row.add_prefix(&util::row_tile("mail-send-symbolic"));
         row.connect_activated(move |_| {
             let e = endpoint.clone();
             rt::spawn_local(async move {

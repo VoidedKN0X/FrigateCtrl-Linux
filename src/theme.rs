@@ -1,93 +1,344 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! Light or dark, as on Android: System (follows the phone: Phosh's dark setting comes
-//! through libadwaita's StyleManager), Light, Dark or Black. The Ctrl palette is loaded
-//! for whichever libadwaita shows, and swapped when that changes.
+//! Ctrl Tonal, the series' look (CtrlTheme.kt, Tonal.kt, Pulse.kt, Island.kt): every screen is built
+//! from deep tones of one colour family (soft light ones in light mode), with cards as solid rounded
+//! blocks one tone above the background and a see-through floating tab bar in the bar tone.
+//!
+//! The tones are worked out from one colour, as on Android: the system accent (libadwaita's, set in
+//! the phone's settings) when "Colour from wallpaper" is on and the desktop offers one, otherwise
+//! FrigateCtrl's own pink. Light or dark: System (Phosh's setting through libadwaita's
+//! StyleManager), Light, Dark or Black. The palette is written as CSS variables and swapped whenever
+//! any of that changes.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 
 
-thread_local! {
-    static OPTIONS: std::cell::Cell<(bool, bool)> = const { std::cell::Cell::new((false, false)) };
-    static PALETTE: RefCell<Option<gtk::CssProvider>> = const { RefCell::new(None) };
-    static PREFIX: RefCell<String> = const { RefCell::new(String::new()) };
+/// FrigateCtrl's own pink, the seed of every tone when wallpaper colours are off (CtrlColors.TonalSeed).
+const SEED: Rgb = Rgb(0xF4 as f32 / 255.0, 0x72 as f32 / 255.0, 0xB6 as f32 / 255.0);
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Rgb(pub f32, pub f32, pub f32);
+
+fn byte(v: f32) -> u8 {
+    (v.clamp(0.0, 1.0) * 255.0 + 0.5) as u8
 }
 
+impl Rgb {
+    fn hex(self) -> String {
+        format!("#{:02X}{:02X}{:02X}", byte(self.0), byte(self.1), byte(self.2))
+    }
+    fn rgba(self, a: f32) -> String {
+        format!("rgba({}, {}, {}, {a})", byte(self.0), byte(self.1), byte(self.2))
+    }
+}
 
-fn load_palette(dark: bool) {
+fn rgb(hex: u32) -> Rgb {
+    Rgb(((hex >> 16) & 0xFF) as f32 / 255.0, ((hex >> 8) & 0xFF) as f32 / 255.0, (hex & 0xFF) as f32 / 255.0)
+}
+
+fn hue(c: Rgb) -> f32 {
+    let Rgb(r, g, b) = c;
+    let max = r.max(g).max(b);
+    let min = r.min(g).min(b);
+    let d = max - min;
+    if d == 0.0 {
+        return 0.0;
+    }
+    let h = if max == r {
+        ((g - b) / d) % 6.0
+    } else if max == g {
+        (b - r) / d + 2.0
+    } else {
+        (r - g) / d + 4.0
+    } * 60.0;
+    if h < 0.0 { h + 360.0 } else { h }
+}
+
+fn hsl(hue: f32, s: f32, l: f32) -> Rgb {
+    let h = ((hue % 360.0) + 360.0) % 360.0;
+    let c = (1.0 - (2.0 * l - 1.0).abs()) * s;
+    let x = c * (1.0 - ((h / 60.0) % 2.0 - 1.0).abs());
+    let m = l - c / 2.0;
+    let (r, g, b) = match h {
+        h if h < 60.0 => (c, x, 0.0),
+        h if h < 120.0 => (x, c, 0.0),
+        h if h < 180.0 => (0.0, c, x),
+        h if h < 240.0 => (0.0, x, c),
+        h if h < 300.0 => (x, 0.0, c),
+        _ => (c, 0.0, x),
+    };
+    Rgb(r + m, g + m, b + m)
+}
+
+/// Ctrl Tonal's tones (Tonal.kt): dark mode is deep and close to black: [background] is the darkest
+/// tone, cards sit one step up on [surface], small things (icon tiles, chips) one more on [raised],
+/// and floating bars on [highest].
+#[derive(Clone, Copy, Debug)]
+pub struct Tonal {
+    pub background: Rgb,
+    pub surface: Rgb,
+    pub raised: Rgb,
+    pub highest: Rgb,
+    pub primary: Rgb,
+    pub on_primary: Rgb,
+    pub primary_container: Rgb,
+    pub on_primary_container: Rgb,
+    pub text: Rgb,
+    pub muted: Rgb,
+}
+
+impl Tonal {
+    /// Worked out from one colour: hue kept, tones set per role (Tonal.fromSeed).
+    pub fn from_seed(seed: Rgb, dark: bool) -> Tonal {
+        let h = hue(seed);
+        if dark {
+            Tonal {
+                background: hsl(h, 0.18, 0.055),
+                surface: hsl(h, 0.13, 0.11),
+                raised: hsl(h, 0.12, 0.145),
+                highest: hsl(h, 0.11, 0.19),
+                primary: hsl(h, 0.75, 0.80),
+                on_primary: hsl(h, 0.55, 0.18),
+                primary_container: hsl(h, 0.42, 0.27),
+                on_primary_container: hsl(h, 0.80, 0.90),
+                text: hsl(h, 0.12, 0.92),
+                muted: hsl(h, 0.10, 0.72),
+            }
+        } else {
+            Tonal {
+                background: hsl(h, 0.30, 0.975),
+                surface: hsl(h, 0.25, 0.935),
+                raised: hsl(h, 0.22, 0.905),
+                highest: hsl(h, 0.20, 0.88),
+                primary: hsl(h, 0.60, 0.33),
+                on_primary: Rgb(1.0, 1.0, 1.0),
+                primary_container: hsl(h, 0.60, 0.86),
+                on_primary_container: hsl(h, 0.60, 0.15),
+                text: hsl(h, 0.15, 0.10),
+                muted: hsl(h, 0.10, 0.35),
+            }
+        }
+    }
+}
+
+/// The colours in use now, for what is drawn in code (the timeline, motion search, PTZ).
+#[derive(Clone, Copy, Debug)]
+pub struct Palette {
+    pub dark: bool,
+    /// The accent as a fill (CtrlColors.Accent): recordings, switches, badges.
+    pub accent: Rgb,
+    /// The accent as text and lines on the background (CtrlColors.AccentText: the tonal primary).
+    pub accent_text: Rgb,
+}
+
+thread_local! {
+    /// ("Colour from wallpaper", "Reduce transparency"), as on Android.
+    static OPTIONS: Cell<(bool, bool)> = const { Cell::new((true, false)) };
+    static CHOICE: RefCell<String> = const { RefCell::new(String::new()) };
+    static PROVIDER: RefCell<Option<gtk::CssProvider>> = const { RefCell::new(None) };
+    static CURRENT: Cell<Option<Palette>> = const { Cell::new(None) };
+}
+
+/// The seed: the system accent when "Colour from wallpaper" is on and the desktop has one.
+fn seed() -> (Rgb, bool) {
+    let sm = adw::StyleManager::default();
+    let (wallpaper, _) = OPTIONS.with(|o| o.get());
+    if wallpaper && sm.is_system_supports_accent_colors() {
+        let c = sm.accent_color_rgba();
+        return (Rgb(c.red(), c.green(), c.blue()), true);
+    }
+    (SEED, false)
+}
+
+pub fn palette() -> Palette {
+    CURRENT.with(|c| c.get()).unwrap_or(Palette { dark: true, accent: SEED, accent_text: SEED })
+}
+
+/// The CSS variables of the current look.
+fn css(dark: bool, black: bool) -> (String, Palette) {
+    let (seed, from_system) = seed();
+    let (_, reduce) = OPTIONS.with(|o| o.get());
+    let t = Tonal::from_seed(seed, dark);
+    // The fill accent: FrigateCtrl's pink, or the wallpaper's (Material You's dark primary, tone 80).
+    let accent = if from_system { Tonal::from_seed(seed, true).primary } else { SEED };
+    let bg = if black && dark { Rgb(0.0, 0.0, 0.0) } else { t.background };
+    // The fixed parts of the Ctrl palette (CtrlColors.BaseDark / BaseLight, CtrlHeroRing's track).
+    let (border, inactive, error, on_error, knob_off, warning) = if dark {
+        (t.highest, rgb(0x7A7E87), rgb(0xFB7185), rgb(0x000000), rgb(0x7A7E87), rgb(0xFBBF24))
+    } else {
+        (t.highest, rgb(0x747882), rgb(0xD12B4A), rgb(0xFFFFFF), rgb(0x747882), rgb(0xB45309))
+    };
+    // The floating tab bar: the highest tone, see-through (42%), or solid with "Reduce transparency".
+    let bar = if reduce { t.highest.hex() } else { t.highest.rgba(0.42) };
+    let edge = if dark { "rgba(255, 255, 255, 0.07)" } else { "rgba(255, 255, 255, 0.6)" };
+    let css = format!(
+        ":root {{
+  --accent-bg-color: {accent};
+  --accent-fg-color: #000000;
+  --accent-color: {primary};
+  --window-bg-color: {bg};
+  --window-fg-color: {text};
+  --view-bg-color: {bg};
+  --view-fg-color: {text};
+  --headerbar-bg-color: {bg};
+  --headerbar-fg-color: {text};
+  --headerbar-backdrop-color: {bg};
+  --headerbar-shade-color: transparent;
+  --headerbar-border-color: transparent;
+  --card-bg-color: {surface};
+  --card-fg-color: {text};
+  --popover-bg-color: {surface};
+  --popover-fg-color: {text};
+  --dialog-bg-color: {surface};
+  --dialog-fg-color: {text};
+  --sidebar-bg-color: {bg};
+  --thumbnail-bg-color: {surface};
+  --destructive-bg-color: {error};
+  --destructive-fg-color: {on_error};
+  --destructive-color: {error};
+  --error-bg-color: {error};
+  --error-fg-color: {on_error};
+  --error-color: {error};
+  --ctrl-surface: {surface};
+  --ctrl-raised: {raised};
+  --ctrl-highest: {highest};
+  --ctrl-divider: {raised};
+  --ctrl-border: {border};
+  --ctrl-muted: {muted};
+  --ctrl-inactive: {inactive};
+  --ctrl-strong: {primary};
+  --ctrl-on-strong: {on_primary};
+  --ctrl-tab-fill: {container};
+  --ctrl-tab-ink: {on_container};
+  --ctrl-bar: {bar};
+  --ctrl-bar-edge: {edge};
+  --ctrl-switch-off: {highest};
+  --ctrl-knob-off: {knob_off};
+  --ctrl-track: {raised};
+  --ctrl-pin-empty: {highest};
+  --ctrl-warning: {warning};
+  --ctrl-chip: {chip};
+  --ctrl-chip-border: {highest};
+  --ctrl-error-container: {error_container};
+  --st-motion: {st_motion};
+  --st-detection: {st_detection};
+  --st-alert: {st_alert};
+  --st-rec: {st_rec};
+}}
+",
+        accent = accent.hex(),
+        primary = t.primary.hex(),
+        bg = bg.hex(),
+        text = t.text.hex(),
+        surface = t.surface.hex(),
+        raised = t.raised.hex(),
+        highest = t.highest.hex(),
+        muted = t.muted.hex(),
+        on_primary = t.on_primary.hex(),
+        container = t.primary_container.hex(),
+        on_container = t.on_primary_container.hex(),
+        border = border.hex(),
+        inactive = inactive.hex(),
+        error = error.hex(),
+        on_error = on_error.hex(),
+        knob_off = knob_off.hex(),
+        warning = warning.hex(),
+        chip = accent.rgba(if dark { 0.12 } else { 0.18 }),
+        error_container = error.rgba(0.16),
+        // Theme.kt Status: motion, detection, alert; recordings in the accent.
+        st_motion = if dark { "#7AB8FF" } else { "#1E6FD9" },
+        st_detection = if dark { "#FFC266" } else { "#B86E00" },
+        st_alert = if dark { "#FB7185" } else { "#D12B4A" },
+        st_rec = if dark { accent.hex() } else { t.primary.hex() },
+    );
+    (css, Palette { dark, accent, accent_text: t.primary })
+}
+
+fn load_palette() {
     let Some(display) = gtk::gdk::Display::default() else { return };
-    let prefix = PREFIX.with(|p| p.borrow().clone());
-    let css = gtk::CssProvider::new();
-    let bytes = gtk::gio::resources_lookup_data(&format!("{prefix}/{}", if dark { "theme-dark.css" } else { "theme-light.css" }), gtk::gio::ResourceLookupFlags::NONE).ok();
-    let mut text = bytes.map(|b| String::from_utf8_lossy(&b).to_string()).unwrap_or_default();
-    let (system_accent, reduce) = OPTIONS.with(|o| o.get());
-    if system_accent {
-        // The phone's accent colour (libadwaita's) instead of the Ctrl violet.
-        text = text.lines().filter(|l| !l.contains("--accent-")).collect::<Vec<_>>().join("\n");
-    }
-    if reduce {
-        // Solid panels instead of glass.
-        text.push_str("\n.ctrl-tabbar, .ctrl-island { background: var(--card-bg-color); }\n");
-    }
-    css.load_from_string(&text);
-    PALETTE.with(|p| {
+    let dark = adw::StyleManager::default().is_dark();
+    let black = CHOICE.with(|c| c.borrow().as_str() == "black");
+    let (text, pal) = css(dark, black);
+    CURRENT.with(|c| c.set(Some(pal)));
+    let provider = gtk::CssProvider::new();
+    provider.load_from_string(&text);
+    PROVIDER.with(|p| {
         if let Some(old) = p.borrow_mut().take() {
             gtk::style_context_remove_provider_for_display(&display, &old);
         }
         // Above libadwaita's own colours, below the app's rules.
-        gtk::style_context_add_provider_for_display(&display, &css, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION - 1);
-        p.replace(Some(css));
+        gtk::style_context_add_provider_for_display(&display, &provider, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION - 1);
+        p.replace(Some(provider));
     });
 }
 
-/// Call once at startup with the GResource prefix holding the CSS files.
-pub fn init(resource_prefix: &str, choice: &str) {
-    PREFIX.with(|p| p.replace(resource_prefix.to_string()));
+/// Call once at startup with the GResource prefix holding the CSS rules.
+pub fn init(resource_prefix: &str, choice: &str, wallpaper: bool, reduce_transparency: bool) {
+    OPTIONS.with(|o| o.set((wallpaper, reduce_transparency)));
     let sm = adw::StyleManager::default();
-    sm.connect_dark_notify(|sm| load_palette(sm.is_dark()));
+    sm.connect_dark_notify(|_| load_palette());
+    // The phone's accent colour changed in its settings.
+    sm.connect_accent_color_notify(|_| load_palette());
     if let Some(display) = gtk::gdk::Display::default() {
-        let rules = gtk::CssProvider::new();
-        rules.load_from_resource(&format!("{resource_prefix}/style.css"));
-        gtk::style_context_add_provider_for_display(&display, &rules, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION);
+        for file in ["style.css"] {
+            if gtk::gio::resources_lookup_data(&format!("{resource_prefix}/{file}"), gtk::gio::ResourceLookupFlags::NONE).is_err() {
+                continue;
+            }
+            let rules = gtk::CssProvider::new();
+            rules.load_from_resource(&format!("{resource_prefix}/{file}"));
+            gtk::style_context_add_provider_for_display(&display, &rules, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION);
+        }
     }
     apply(choice);
 }
 
 pub fn apply(choice: &str) {
+    CHOICE.with(|c| c.replace(choice.to_string()));
     let sm = adw::StyleManager::default();
     sm.set_color_scheme(match choice {
         "light" => adw::ColorScheme::ForceLight,
         "dark" | "black" => adw::ColorScheme::ForceDark,
         _ => adw::ColorScheme::Default,
     });
-    load_palette(sm.is_dark());
+    load_palette();
 }
 
-/// "Colour from the system" and "Reduce transparency" (as on Android).
-pub fn set_options(system_accent: bool, reduce_transparency: bool) {
-    OPTIONS.with(|o| o.set((system_accent, reduce_transparency)));
-    load_palette(adw::StyleManager::default().is_dark());
+/// "Colour from wallpaper" and "Reduce transparency" (as on Android).
+pub fn set_options(wallpaper: bool, reduce_transparency: bool) {
+    OPTIONS.with(|o| o.set((wallpaper, reduce_transparency)));
+    load_palette();
 }
 
-/// FrigateCtrl's accent fill (pink), or the phone's accent with "Colour from wallpaper".
+/// FrigateCtrl's accent fill (pink), or the phone's with "Colour from wallpaper".
 pub fn accent_rgba() -> gtk::gdk::RGBA {
-    let (system_accent, _) = OPTIONS.with(|o| o.get());
-    if system_accent {
-        return adw::StyleManager::default().accent_color_rgba();
-    }
-    gtk::gdk::RGBA::parse("#F472B6").unwrap()
+    let a = palette().accent;
+    gtk::gdk::RGBA::new(a.0, a.1, a.2, 1.0)
 }
 
-pub fn is_dark() -> bool {
-    adw::StyleManager::default().is_dark()
-}
-
-/// The fixed meaning colours of the timeline and badges: (recording, motion, detection, alert).
+/// The fixed meaning colours of the timeline and badges (Theme.kt Status): (recording, motion,
+/// detection, alert). Recordings are the accent fill in dark mode, the accent text tone in light mode.
 pub fn status_colors() -> [gtk::gdk::RGBA; 4] {
     let p = |s: &str| gtk::gdk::RGBA::parse(s).unwrap();
-    if is_dark() {
+    let pal = palette();
+    if pal.dark {
         [accent_rgba(), p("#7AB8FF"), p("#FFC266"), p("#FB7185")]
     } else {
-        let (system_accent, _) = OPTIONS.with(|o| o.get());
-        [if system_accent { accent_rgba() } else { p("#BE185D") }, p("#1E6FD9"), p("#B86E00"), p("#D12B4A")]
+        let a = pal.accent_text;
+        [gtk::gdk::RGBA::new(a.0, a.1, a.2, 1.0), p("#1E6FD9"), p("#B86E00"), p("#D12B4A")]
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pink_tones_follow_tonal_from_seed() {
+        let d = Tonal::from_seed(SEED, true);
+        // Tonal.fromSeed(0xFFF472B6): hue 329.
+        assert_eq!(d.background.hex(), "#110C0E");
+        assert_eq!(d.primary.hex(), "#F2A6CE");
+        let l = Tonal::from_seed(SEED, false);
+        assert_eq!(l.on_primary.hex(), "#FFFFFF");
+        assert_eq!(l.background.hex(), "#FBF7F9");
     }
 }
