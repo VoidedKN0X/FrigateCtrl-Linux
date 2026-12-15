@@ -326,7 +326,12 @@ impl Api {
 
     pub async fn get_json(&self, path: &str) -> Result<Value> {
         let text = self.get_text(path).await?;
-        Ok(serde_json::from_str(text.trim()).unwrap_or(Value::Null))
+        let text = text.trim();
+        if text.is_empty() {
+            return Ok(Value::Null);
+        }
+        // A broken answer (a proxy's error page, a cut-off reply) is an error, not "nothing there".
+        serde_json::from_str(text).map_err(|_| ApiError { code: 0, message: t("The server's answer couldn't be read").into() }.into())
     }
 
     /// POST/PATCH/DELETE with Frigate's message on failure ("No recordings found for time range").

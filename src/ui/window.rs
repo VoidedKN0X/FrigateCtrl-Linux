@@ -52,7 +52,7 @@ impl Window {
         // With alerts on, closing the window keeps FrigateCtrl checking in the background.
         win.connect_close_request(|w| {
             let p = prefs::load();
-            if p.notify_enabled && session::configured() {
+            if p.notify_enabled && p.run_in_background && session::configured() {
                 w.set_visible(false);
                 crate::ui::lock::left_app();
                 if let Some(me) = Window::current() {
@@ -96,14 +96,8 @@ impl Window {
             inhibit_count: Cell::new(0),
         }));
         CURRENT.with(|c| c.replace(Some(this.clone())));
-        // A changed certificate: checked once a second.
-        let w = this.clone();
-        glib::timeout_add_seconds_local(1, move || {
-            w.watch();
-            glib::ControlFlow::Continue
-        });
         // For checking prompts on a device: FRIGATECTRL_ANSWER=ok answers open dialogs with that response.
-        if let Ok(answer) = std::env::var("FRIGATECTRL_ANSWER") {
+        if let Ok(answer) = crate::test_env("FRIGATECTRL_ANSWER") {
             let w = this.clone();
             glib::timeout_add_seconds_local(3, move || {
                 if let Some(d) = w.0.win.visible_dialog().and_downcast::<adw::AlertDialog>() {
@@ -286,7 +280,7 @@ impl Window {
         });
     }
 
-    fn watch(&self) {
+    pub(crate) fn watch(&self) {
         let a = api::api();
         if self.0.ready.get() && a.cert_changed.load(Ordering::SeqCst) && !self.0.trust_prompt.get() && !crate::ui::lock::is_locked() {
             self.trust_prompts();
@@ -395,4 +389,12 @@ pub fn forget_server_data() {
     frigate::forget_cached();
     img::clear();
     std::thread::spawn(|| clips::cleanup(true));
+}
+
+/// The TLS check saw a changed certificate (called on the main thread): ask to trust it again now, or
+/// when the window is ready and unlocked (see [Window::watch]'s callers).
+pub fn cert_changed() {
+    if let Some(w) = Window::current() {
+        w.watch();
+    }
 }

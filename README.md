@@ -100,7 +100,9 @@ Settings, the server and login, log out and About are behind your profile pictur
 Turn them on under **Settings › Notifications**. FrigateCtrl then starts hidden when you log in to
 the phone (an autostart entry, like Android's background job) and asks your Frigate server for new
 alerts (and detections, if you choose) every 15, 30 or 60 minutes or less often. Closing the window
-keeps it checking; only alerts from the moment you turned notifications on are notified.
+keeps it checking; only alerts from the moment you turned notifications on are notified. Turn
+**Run in the background** off and FrigateCtrl ends with its window and doesn't start at login (alerts
+only while it's open).
 
 **Instant alerts with ntfy (optional).** Turn on **Instant alerts with ntfy** and copy the **push
 address** (a random topic on the ntfy server you choose, ntfy.sh by default). FrigateCtrl keeps one
@@ -145,25 +147,9 @@ kept in the phone's keyring. Camera pictures are kept in memory only, never on d
 from Frigate to GStreamer through a small server inside the app on 127.0.0.1 (with a random secret in
 every address), so the login and the pinned certificate apply to video too.
 
-## Build
+## Development
 
-```sh
-scripts/make-sysroot.sh                          # once: the phone's libraries (Alpine aarch64)
-scripts/build-phone.sh --release                 # cross-build for the phone
-PHONE=user@172.16.42.1 scripts/install-phone.sh  # build and install into the phone's ~/.local
-scripts/make-release.sh                          # the release tarball
-cargo run                                        # run on this computer for testing
-```
-
-Translations come from the Android app's strings:
-`python3 -I scripts/i18n.py table . <FrigateCtrl>/app/src/main/res` (with `data/i18n/manual-*.json`
-for the few strings only this version has).
-
-For checking screens on a device: `FRIGATECTRL_TEST=1` (a test instance with its own app id and
-keyring items, so it never touches a running FrigateCtrl or its secrets; use it with temporary
-`XDG_CONFIG_HOME`/`XDG_DATA_HOME`/`XDG_CACHE_HOME`), `FRIGATECTRL_TAB=explore|exports|health`,
-`FRIGATECTRL_PAGE=you|settings|notifications|camera:<name>|history:<name>|wall:|birdseye|motion:<name>`,
-and `FRIGATECTRL_LOG=frigatectrl=debug`.
+Building from source and testing: [DEVELOPMENT.md](DEVELOPMENT.md).
 
 ## Licence
 

@@ -49,6 +49,8 @@ impl ServerCertVerifier for Pinned {
             Err(e) => {
                 if !self.pin.is_empty() {
                     self.changed.store(true, Ordering::SeqCst);
+                    // The window asks to trust it again (event-driven, nothing polls).
+                    gtk::glib::MainContext::default().invoke(crate::ui::window::cert_changed);
                     return Err(rustls::Error::General(crate::i18n::t("The server's certificate changed since you trusted it").into()));
                 }
                 Err(e)

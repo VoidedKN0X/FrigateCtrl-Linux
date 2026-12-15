@@ -39,7 +39,7 @@ struct Screen {
     picked: Cell<Option<usize>>,
     socket: RefCell<Option<socket::Socket>>,
     toggles: RefCell<HashMap<String, bool>>,
-    toggle_listeners: RefCell<Vec<Box<dyn Fn()>>>,
+    toggle_listeners: RefCell<Vec<std::rc::Rc<dyn Fn()>>>,
     talk: RefCell<Option<talk::Talk>>,
     talk_state: RefCell<talk::TalkState>,
     fullscreen: Cell<bool>,
@@ -435,7 +435,7 @@ pub fn page(win: &Window, camera: &str) -> adw::NavigationPage {
         check_talk(&s2);
     });
     // For checking screens on a device: FRIGATECTRL_SHEET=toggles|talk.
-    match std::env::var("FRIGATECTRL_SHEET").as_deref() {
+    match crate::test_env("FRIGATECTRL_SHEET").as_deref() {
         Ok("toggles") => {
             let s2 = s.clone();
             glib::timeout_add_local_once(std::time::Duration::from_secs(3), move || toggles_sheet(&s2));
@@ -524,7 +524,8 @@ fn connect_socket(s: &Rc<Screen>) {
             } else {
                 return;
             }
-            for l in s.toggle_listeners.borrow().iter() {
+            let held = s.toggle_listeners.borrow().clone();
+            for l in held.iter() {
                 l();
             }
         },
@@ -602,7 +603,7 @@ fn toggles_sheet(s: &Rc<Screen>) {
     col.append(&list);
     let redraws = Rc::new(redraws);
     let r2 = redraws.clone();
-    s.toggle_listeners.borrow_mut().push(Box::new(move || r2.iter().for_each(|f| f())));
+    s.toggle_listeners.borrow_mut().push(std::rc::Rc::new(move || r2.iter().for_each(|f| f())));
     let s2 = s.clone();
     d.connect_closed(move |_| s2.toggle_listeners.borrow_mut().clear());
     let tv = adw::ToolbarView::new();

@@ -87,7 +87,7 @@ pub fn view(win: &Window) -> gtk::Widget {
                     let r = util::button(t("Retry"), &["suggested-action", "big-button"]);
                     let rd = redraw.clone();
                     r.connect_clicked(move |_| {
-                        if let Some(f) = rd.borrow().as_ref() {
+                        if let Some(f) = { let c = rd.borrow().clone(); c } {
                             f();
                         }
                     });

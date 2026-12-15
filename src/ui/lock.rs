@@ -142,6 +142,8 @@ fn hide_layer(win: &Window) {
 fn unlocked(win: &Window) {
     LOCKED.with(|l| l.set(false));
     hide_layer(win);
+    // A certificate that changed while locked: ask now.
+    win.watch();
     let w = win.clone();
     rt::spawn_local(async move {
         let sealed = session::sealed();

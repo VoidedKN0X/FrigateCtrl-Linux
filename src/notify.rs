@@ -212,7 +212,7 @@ async fn picture_for(r: &frigate::Review) -> Option<Vec<u8>> {
 
 thread_local! {
     static POSTED: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
-    static LISTENERS: RefCell<Vec<Box<dyn Fn()>>> = const { RefCell::new(Vec::new()) };
+    static LISTENERS: RefCell<Vec<std::rc::Rc<dyn Fn()>>> = const { RefCell::new(Vec::new()) };
     static TIMER: RefCell<Option<glib::SourceId>> = const { RefCell::new(None) };
     static PUSH: RefCell<Option<rt::TaskGuard>> = const { RefCell::new(None) };
     static PUSH_STATE: std::cell::Cell<PushStatus> = const { std::cell::Cell::new(PushStatus::Off) };
@@ -242,11 +242,13 @@ pub fn push_status() -> PushStatus {
 
 /// Runs `f` after every check (the hero card's count).
 pub fn on_checked(f: impl Fn() + 'static) {
-    LISTENERS.with(|l| l.borrow_mut().push(Box::new(f)));
+    LISTENERS.with(|l| l.borrow_mut().push(std::rc::Rc::new(f)));
 }
 
 fn checked() {
-    LISTENERS.with(|l| l.borrow().iter().for_each(|f| f()));
+    // A copy: a listener may add another (a page built anew) while they run.
+    let list = LISTENERS.with(|l| l.borrow().clone());
+    list.iter().for_each(|f| f());
 }
 
 fn app() -> Option<gio::Application> {
@@ -453,15 +455,20 @@ pub fn schedule() {
         }
     });
     let on = p.notify_enabled && session::configured();
-    if ntfyctrl::in_use() {
+    if !p.run_in_background {
+        // "Run in the background" off: checks only while FrigateCtrl is open; nothing starts it.
+        ntfyctrl::unregister();
+        prefs::set_autostart(false);
+    } else if ntfyctrl::in_use() {
         // NtfyCtrl listens and keeps the time; FrigateCtrl only checks when it's woken.
         prefs::set_autostart(false);
         start_push(false);
         ntfyctrl::register(&registration(&p, on));
         return;
+    } else {
+        ntfyctrl::unregister();
+        prefs::set_autostart(on);
     }
-    ntfyctrl::unregister();
-    prefs::set_autostart(on);
     if on {
         let every = p.notify_interval.max(15);
         let id = glib::timeout_add_seconds_local(every * 60, || {

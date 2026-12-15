@@ -104,6 +104,18 @@ pub fn page(win: &Window) -> adw::NavigationPage {
     b.append(&footer(&last_check_text(p.notify_enabled)));
     b.append(&footer(t("FrigateCtrl checks while it runs; it starts hidden when you log in to the phone, so checks go on with the window closed. For instant alerts, also turn on push through ntfy below.")));
     col.append(&b);
+    // Run in the background (the window closed: checks, push, NtfyCtrl's wake-ups).
+    let b = util::vbox(8);
+    let g = util::group(None);
+    let w = win.clone();
+    g.add(&util::switch_row(Some("alarm-symbolic"), t("Run in the background"), Some(t("Keeps FrigateCtrl running after you close it, and starts it when you log in")), p.run_in_background, move |on| {
+        prefs::update(|p| p.run_in_background = on);
+        notify::schedule();
+        rebuild(&w);
+    }));
+    b.append(&g);
+    b.append(&footer(t("Off: FrigateCtrl stops when you close it and doesn't start when you log in, so alerts are only notified while it's open.")));
+    col.append(&b);
     // Quiet hours.
     let b = util::vbox(8);
     let g = util::group(Some(t("Quiet hours")));

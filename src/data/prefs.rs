@@ -45,6 +45,9 @@ pub struct Prefs {
     pub alerts_while_locked: bool,
     // Notifications
     pub notify_enabled: bool,
+    /// "Run in the background": FrigateCtrl keeps checking after its window closes and starts at
+    /// login (NtfyCtrl may wake it). Off: alerts only while it's open.
+    pub run_in_background: bool,
     pub notify_push: bool,
     pub notify_detections: bool,
     pub notify_interval: u32,
@@ -86,6 +89,7 @@ impl Default for Prefs {
             hide_recents: false,
             alerts_while_locked: false,
             notify_enabled: false,
+            run_in_background: true,
             notify_push: false,
             notify_detections: false,
             notify_interval: 15,
@@ -173,7 +177,7 @@ pub fn load() -> Prefs {
 
 pub fn save(p: &Prefs) {
     write_json(&path(), p);
-    set_autostart(p.notify_enabled && crate::data::session::configured() && !crate::ntfyctrl::in_use());
+    set_autostart(p.notify_enabled && p.run_in_background && crate::data::session::configured() && !crate::ntfyctrl::in_use());
 }
 
 pub fn update(f: impl FnOnce(&mut Prefs)) -> Prefs {
@@ -222,10 +226,26 @@ pub fn set_autostart(on: bool) {
         let _ = std::fs::remove_file(file);
         return;
     }
-    let exe = std::env::current_exe().map(|p| p.display().to_string()).unwrap_or_else(|_| "frigatectrl".into());
+    let exe = installed_exe("frigatectrl");
     let _ = std::fs::create_dir_all(&dir);
     let _ = std::fs::write(
         file,
         format!("[Desktop Entry]\nType=Application\nName=FrigateCtrl (alerts)\nComment=Checks your Frigate server for new alerts\nExec={exe} --background\nIcon=com.vknxworks.FrigateCtrl\nNoDisplay=true\nX-GNOME-Autostart-enabled=true\n"),
     );
+}
+
+/// The path to start this app by (autostart entry): the running binary's, without the " (deleted)"
+/// Linux adds to /proc/self/exe while an update replaces the file; if that file is gone, the
+/// installed one in ~/.local/bin, or just the program's name.
+fn installed_exe(name: &str) -> String {
+    let exe = std::env::current_exe().ok().map(|p| p.display().to_string()).unwrap_or_default();
+    let exe = exe.trim_end_matches(" (deleted)").to_string();
+    let local = gtk::glib::home_dir().join(".local/bin").join(name);
+    if !exe.is_empty() && std::path::Path::new(&exe).is_file() {
+        exe
+    } else if local.is_file() {
+        local.display().to_string()
+    } else {
+        name.to_string()
+    }
 }

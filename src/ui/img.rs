@@ -44,7 +44,14 @@ pub async fn texture(path: String, cache: bool) -> Option<gdk::Texture> {
         }
     }
     let p = path.clone();
-    let bytes = rt::run(async move { crate::api::api().bytes(&p).await }).await?;
+    // At most a few pictures at a time: a server with hundreds of cameras must not open hundreds of
+    // connections at once (that ran out of file descriptors).
+    static GATE: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(6);
+    let bytes = rt::run(async move {
+        let _turn = GATE.acquire().await.ok()?;
+        crate::api::api().bytes(&p).await
+    })
+    .await?;
     let tex = crate::media::webp::texture(&bytes)?;
     if cache {
         remember(&path, &tex);
@@ -100,13 +107,41 @@ pub fn refreshing(pic: &gtk::Picture, path: String, every_ms: u64, on_texture: O
     };
     fetch();
     if every_ms > 0 {
-        let f = fetch.clone();
-        glib::timeout_add_local(std::time::Duration::from_millis(every_ms), move || {
-            if weak.upgrade().is_none() {
-                return glib::ControlFlow::Break;
+        // The timer runs only while the picture is on screen (no wake-ups behind a hidden window or
+        // another page).
+        let timer: Rc<std::cell::RefCell<Option<glib::SourceId>>> = Rc::default();
+        let start = {
+            let (timer, fetch, weak) = (timer.clone(), fetch.clone(), weak.clone());
+            move || {
+                if timer.borrow().is_some() {
+                    return;
+                }
+                let (f, w) = (fetch.clone(), weak.clone());
+                let t2 = timer.clone();
+                let id = glib::timeout_add_local(std::time::Duration::from_millis(every_ms), move || {
+                    if w.upgrade().is_none() {
+                        t2.borrow_mut().take();
+                        return glib::ControlFlow::Break;
+                    }
+                    f();
+                    glib::ControlFlow::Continue
+                });
+                timer.replace(Some(id));
             }
+        };
+        if pic.is_mapped() {
+            start();
+        }
+        let f = fetch.clone();
+        pic.connect_map(move |_| {
             f();
-            glib::ControlFlow::Continue
+            start();
+        });
+        pic.connect_unmap(move |_| {
+            let id = timer.borrow_mut().take();
+            if let Some(id) = id {
+                id.remove();
+            }
         });
     }
 }

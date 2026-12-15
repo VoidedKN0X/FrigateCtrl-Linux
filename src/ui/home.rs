@@ -148,10 +148,10 @@ pub fn page(win: &Window) -> adw::NavigationPage {
     });
     overlay.add_controller(keys);
     // For checking screens on a device: FRIGATECTRL_TAB=health, FRIGATECTRL_PAGE=you|settings|…
-    if let Ok(tab) = std::env::var("FRIGATECTRL_TAB") {
+    if let Ok(tab) = crate::test_env("FRIGATECTRL_TAB") {
         stack.set_visible_child_name(&tab);
     }
-    if let Ok(p) = std::env::var("FRIGATECTRL_PAGE") {
+    if let Ok(p) = crate::test_env("FRIGATECTRL_PAGE") {
         let w = win.clone();
         gtk::glib::timeout_add_local_once(std::time::Duration::from_millis(600), move || crate::ui::debug_page(&w, &p));
     }

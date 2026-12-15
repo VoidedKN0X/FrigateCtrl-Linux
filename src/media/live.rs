@@ -79,7 +79,7 @@ struct Inner {
     sound_note_dismissed: Cell<bool>,
     /// Snapshot refresh while there's no video.
     snap_timer: RefCell<Option<glib::SourceId>>,
-    on_state: RefCell<Vec<Box<dyn Fn(bool)>>>,
+    on_state: RefCell<Vec<std::rc::Rc<dyn Fn(bool)>>>,
     /// A stop waiting a moment after the view left the screen: moving it (fullscreen, landscape)
     /// maps it again straight away, and the connection carries on.
     pending_stop: RefCell<Option<glib::SourceId>>,
@@ -286,7 +286,8 @@ impl Live {
         self.0.snapshots.set(true);
         self.show_snap(true);
         self.redraw_note();
-        for f in self.0.on_state.borrow().iter() {
+        let held = self.0.on_state.borrow().clone();
+        for f in held.iter() {
             f(false);
         }
     }
@@ -332,7 +333,8 @@ impl Live {
                         i.rendered.set(true);
                         let l = Live(i.clone());
                         l.show_snap(false);
-                        for f in i.on_state.borrow().iter() {
+                        let held = i.on_state.borrow().clone();
+                        for f in held.iter() {
                             f(true);
                         }
                     }

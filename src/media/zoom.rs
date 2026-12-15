@@ -16,7 +16,7 @@ struct Inner {
     sw: gtk::ScrolledWindow,
     child: gtk::Widget,
     scale: Cell<f64>,
-    listeners: std::cell::RefCell<Vec<Box<dyn Fn(f64)>>>,
+    listeners: std::cell::RefCell<Vec<std::rc::Rc<dyn Fn(f64)>>>,
 }
 
 impl Zoom {
@@ -87,7 +87,7 @@ impl Zoom {
     }
 
     pub fn on_change(&self, f: impl Fn(f64) + 'static) {
-        self.0.listeners.borrow_mut().push(Box::new(f));
+        self.0.listeners.borrow_mut().push(std::rc::Rc::new(f));
     }
 
     /// Zooms to `s`, keeping the point (x, y) of the view where it is.
@@ -113,7 +113,8 @@ impl Zoom {
             sw.hadjustment().set_value(hx);
             sw.vadjustment().set_value(vy);
         });
-        for f in self.0.listeners.borrow().iter() {
+        let held = self.0.listeners.borrow().clone();
+        for f in held.iter() {
             f(self.scale());
         }
     }

@@ -140,7 +140,7 @@ async fn run(stream: &str, tx: &async_channel::Sender<TalkState>) -> Result<()> 
     let sock = std::sync::Arc::new(UdpSocket::bind(SocketAddr::new(ip, 0)).await?);
     let local = sock.local_addr()?;
     // FRIGATECTRL_RELAY_ONLY=1: only the TURN relay (for checking the relay on a device).
-    let relay_only = std::env::var("FRIGATECTRL_RELAY_ONLY").is_ok();
+    let relay_only = crate::test_env("FRIGATECTRL_RELAY_ONLY").is_ok();
     if !relay_only {
         rtc.add_local_candidate(Candidate::host(local, "udp")?);
     }

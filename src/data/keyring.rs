@@ -10,13 +10,20 @@ static KR: OnceCell<Option<oo7::Keyring>> = OnceCell::const_new();
 
 async fn keyring() -> Option<&'static oo7::Keyring> {
     KR.get_or_init(|| async {
-        match oo7::Keyring::new().await {
-            Ok(k) => {
-                let _ = k.unlock().await;
-                Some(k)
-            }
-            Err(e) => {
+        // At most 15 s (no Secret Service, an unlock prompt nobody answers), so nothing waits for ever.
+        let open = tokio::time::timeout(std::time::Duration::from_secs(15), async {
+            let k = oo7::Keyring::new().await?;
+            let _ = k.unlock().await;
+            Ok::<_, oo7::Error>(k)
+        });
+        match open.await {
+            Ok(Ok(k)) => Some(k),
+            Ok(Err(e)) => {
                 tracing::warn!("keyring unavailable: {e}");
+                None
+            }
+            Err(_) => {
+                tracing::warn!("keyring unavailable: no answer in 15 s");
                 None
             }
         }

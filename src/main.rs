@@ -25,12 +25,29 @@ pub const APP_ID: &str = "com.vknxworks.FrigateCtrl";
 /// name and keyring items), so it never talks to your running FrigateCtrl or its secrets.
 pub fn app_id() -> &'static str {
     static ID: std::sync::OnceLock<&'static str> = std::sync::OnceLock::new();
-    ID.get_or_init(|| if std::env::var("FRIGATECTRL_TEST").is_ok_and(|v| v == "1") { "com.vknxworks.FrigateCtrl.Test" } else { APP_ID })
+    if !cfg!(any(test, feature = "testhooks")) {
+        return APP_ID;
+    }
+    ID.get_or_init(|| if crate::test_env("FRIGATECTRL_TEST").is_ok_and(|v| v == "1") { "com.vknxworks.FrigateCtrl.Test" } else { APP_ID })
+}
+
+
+/// Test runs only (the `testhooks` feature, and unit tests): an environment hook. Release builds
+/// never read these (and don't contain their names).
+#[allow(dead_code)]
+pub fn test_env(name: &str) -> Result<String, std::env::VarError> {
+    if cfg!(any(test, feature = "testhooks")) { std::env::var(name) } else { Err(std::env::VarError::NotPresent) }
+}
+
+/// [test_env] for `var_os`.
+#[allow(dead_code)]
+pub fn test_env_os(name: &str) -> Option<std::ffi::OsString> {
+    if cfg!(any(test, feature = "testhooks")) { std::env::var_os(name) } else { None }
 }
 
 fn main() -> glib::ExitCode {
     tracing_subscriber::fmt()
-        .with_env_filter(tracing_subscriber::EnvFilter::try_from_env("FRIGATECTRL_LOG").unwrap_or_else(|_| "warn,frigatectrl=info".into()))
+        .with_env_filter(tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "warn".into()))
         .init();
     let _ = rt::rt();
     gio::resources_register_include!("frigatectrl.gresource").expect("bundled resources");
@@ -41,6 +58,11 @@ fn main() -> glib::ExitCode {
             gtk::IconTheme::for_display(&d).add_resource_path("/com/vknxworks/FrigateCtrl/icons");
         }
         let p = data::prefs::load();
+        // Test hook: CTRL_FONT_SCALE=1.25 scales every text like the phone's text size setting.
+        #[cfg(feature = "testhooks")]
+        if let (Some(s), Some(st)) = (crate::test_env("CTRL_FONT_SCALE").ok().and_then(|v| v.parse::<f64>().ok()), gtk::Settings::default()) {
+            st.set_gtk_xft_dpi((96.0 * 1024.0 * s) as i32);
+        }
         theme::init("/com/vknxworks/FrigateCtrl", &p.theme, p.wallpaper_colour, p.reduce_transparency);
         install_actions(app);
         // NtfyCtrl wakes FrigateCtrl for a push or a due check (see ntfyctrl.rs).
@@ -63,6 +85,11 @@ fn main() -> glib::ExitCode {
 fn activate(app: &adw::Application, show: bool) {
     // Started at login while NtfyCtrl does the background work: hand over (the registration is
     // brought up to date, the own autostart entry goes) and end.
+    if !show && ui::window::Window::current().is_none() && !data::prefs::load().run_in_background {
+        // Started at login from an entry left behind while "Run in the background" is off: tidy up, end.
+        notify::schedule();
+        return;
+    }
     if !show && ui::window::Window::current().is_none() && ntfyctrl::in_use() {
         notify::schedule();
         return;

@@ -1010,7 +1010,7 @@ pub fn page(win: &Window, camera: &str, start_at: Option<f64>) -> adw::Navigatio
         }
     });
     // For checking screens on a device: FRIGATECTRL_SHEET=events|date|export|clip.
-    if let Ok(sheet) = std::env::var("FRIGATECTRL_SHEET") {
+    if let Ok(sheet) = crate::test_env("FRIGATECTRL_SHEET") {
         let h2 = h.clone();
         glib::timeout_add_local_once(std::time::Duration::from_secs(3), move || match sheet.as_str() {
             "events" => events_sheet(&h2),
@@ -1173,7 +1173,7 @@ fn event_row(h: &Rc<Hist>, r: &frigate::Review, d: &adw::Dialog, redraw: Rc<RefC
             match what {
                 0 => {
                     h2.mark_reviewed(vec![r2.id.clone()], !r2.reviewed);
-                    if let Some(f) = rd.borrow().as_ref() {
+                    if let Some(f) = { let c = rd.borrow().clone(); c } {
                         f();
                     }
                 }
@@ -1219,7 +1219,7 @@ fn event_row(h: &Rc<Hist>, r: &frigate::Review, d: &adw::Dialog, redraw: Rc<RefC
         }
         if dx > 100.0 {
             h2.mark_reviewed(vec![r2.id.clone()], !r2.reviewed);
-            if let Some(f) = redraw.borrow().as_ref() {
+            if let Some(f) = { let c = redraw.borrow().clone(); c } {
                 f();
             }
         }

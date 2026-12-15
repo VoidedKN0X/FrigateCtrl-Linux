@@ -440,5 +440,9 @@
 "{a0}% changed": "{a0}% modifié",
 "{a0}: {a1}": "{a0} : {a1}",
 "{a0}× · reset": "{a0}× · réinitialiser",
-"• {a0}: {a1} → {a2}": "• {a0} : {a1} → {a2}"
+"• {a0}: {a1} → {a2}": "• {a0} : {a1} → {a2}",
+"Run in the background": "Exécuter en arrière-plan",
+"Keeps FrigateCtrl running after you close it, and starts it when you log in": "Garde FrigateCtrl actif après sa fermeture et le lance à la connexion",
+"Off: FrigateCtrl stops when you close it and doesn't start when you log in, so alerts are only notified while it's open.": "Désactivé : FrigateCtrl s'arrête quand vous le fermez et ne se lance pas à la connexion ; les alertes ne sont donc notifiées que lorsqu'il est ouvert.",
+"The server's answer couldn't be read": "La réponse du serveur est illisible"
 }

@@ -10,11 +10,11 @@ use gtk::glib;
 
 #[derive(Default)]
 struct Callbacks {
-    eos: Option<Box<dyn Fn()>>,
-    error: Option<Box<dyn Fn(String)>>,
-    loading: Option<Box<dyn Fn(bool)>>,
-    playing: Option<Box<dyn Fn(bool)>>,
-    frame: Option<Box<dyn Fn()>>,
+    eos: Option<std::rc::Rc<dyn Fn()>>,
+    error: Option<std::rc::Rc<dyn Fn(String)>>,
+    loading: Option<std::rc::Rc<dyn Fn(bool)>>,
+    playing: Option<std::rc::Rc<dyn Fn(bool)>>,
+    frame: Option<std::rc::Rc<dyn Fn()>>,
 }
 
 struct Inner {
@@ -39,7 +39,7 @@ impl Player {
         let w2 = weak.clone();
         let sink = crate::media::live::paintable_sink(pic, move || {
             if let Some(i) = w2.borrow().as_ref().and_then(|w| w.upgrade()) {
-                if let Some(f) = &i.cb.borrow().frame {
+                if let Some(f) = { let c = i.cb.borrow().frame.clone(); c } {
                     f();
                 }
             }
@@ -57,15 +57,15 @@ impl Player {
                 let me = Player(i.clone());
                 match msg.view() {
                     gst::MessageView::Eos(_) => {
-                        if let Some(f) = &i.cb.borrow().eos {
+                        if let Some(f) = { let c = i.cb.borrow().eos.clone(); c } {
                             f();
                         }
                     }
                     gst::MessageView::Error(e) => {
-                        if let Some(f) = &i.cb.borrow().loading {
+                        if let Some(f) = { let c = i.cb.borrow().loading.clone(); c } {
                             f(false);
                         }
-                        if let Some(f) = &i.cb.borrow().error {
+                        if let Some(f) = { let c = i.cb.borrow().error.clone(); c } {
                             f(e.error().to_string());
                         }
                     }
@@ -74,17 +74,17 @@ impl Player {
                             me.do_seek(ms, accurate);
                             i.want_play.set(play);
                             let _ = i.playbin.set_state(if play { gst::State::Playing } else { gst::State::Paused });
-                        } else if let Some(f) = &i.cb.borrow().loading {
+                        } else if let Some(f) = { let c = i.cb.borrow().loading.clone(); c } {
                             f(false);
                         }
                     }
                     gst::MessageView::Buffering(b) => {
-                        if let Some(f) = &i.cb.borrow().loading {
+                        if let Some(f) = { let c = i.cb.borrow().loading.clone(); c } {
                             f(b.percent() < 100);
                         }
                     }
                     gst::MessageView::StateChanged(s) if s.src().map(|x| x == &i.playbin).unwrap_or(false) => {
-                        if let Some(f) = &i.cb.borrow().playing {
+                        if let Some(f) = { let c = i.cb.borrow().playing.clone(); c } {
                             f(s.current() == gst::State::Playing);
                         }
                     }
@@ -98,16 +98,16 @@ impl Player {
     }
 
     pub fn on_eos(&self, f: impl Fn() + 'static) {
-        self.0.cb.borrow_mut().eos = Some(Box::new(f));
+        self.0.cb.borrow_mut().eos = Some(std::rc::Rc::new(f));
     }
     pub fn on_error(&self, f: impl Fn(String) + 'static) {
-        self.0.cb.borrow_mut().error = Some(Box::new(f));
+        self.0.cb.borrow_mut().error = Some(std::rc::Rc::new(f));
     }
     pub fn on_loading(&self, f: impl Fn(bool) + 'static) {
-        self.0.cb.borrow_mut().loading = Some(Box::new(f));
+        self.0.cb.borrow_mut().loading = Some(std::rc::Rc::new(f));
     }
     pub fn on_playing(&self, f: impl Fn(bool) + 'static) {
-        self.0.cb.borrow_mut().playing = Some(Box::new(f));
+        self.0.cb.borrow_mut().playing = Some(std::rc::Rc::new(f));
     }
 
     /// Opens `uri` and seeks to `start_ms` once it's ready.
@@ -116,7 +116,7 @@ impl Player {
         self.0.playbin.set_property("uri", uri);
         self.0.loaded.set(true);
         self.0.pending.set(Some((start_ms, play, true)));
-        if let Some(f) = &self.0.cb.borrow().loading {
+        if let Some(f) = { let c = self.0.cb.borrow().loading.clone(); c } {
             f(true);
         }
         let _ = self.0.playbin.set_state(gst::State::Paused);

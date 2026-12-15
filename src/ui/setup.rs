@@ -228,7 +228,7 @@ pub fn page(win: &Window, editing: bool) -> adw::NavigationPage {
     let s4 = s.clone();
     url.connect_activate(move |_| connect(&s4));
     // For checking sign-in on a device: FRIGATECTRL_SETUP="<address>|<user>|<password>|<self-signed 0/1>".
-    if let Ok(v) = std::env::var("FRIGATECTRL_SETUP") {
+    if let Ok(v) = crate::test_env("FRIGATECTRL_SETUP") {
         let parts: Vec<String> = v.split('|').map(str::to_string).collect();
         if parts.len() == 4 {
             s.url.set_text(&parts[0]);

@@ -27,10 +27,10 @@ fn pick_step(spp: f64) -> (f64, f64) {
 
 #[derive(Default)]
 struct Callbacks {
-    start: Option<Box<dyn Fn()>>,
-    scrub: Option<Box<dyn Fn(f64)>>,
-    end: Option<Box<dyn Fn(f64)>>,
-    zoom: Option<Box<dyn Fn()>>,
+    start: Option<std::rc::Rc<dyn Fn()>>,
+    scrub: Option<std::rc::Rc<dyn Fn(f64)>>,
+    end: Option<std::rc::Rc<dyn Fn(f64)>>,
+    zoom: Option<std::rc::Rc<dyn Fn()>>,
 }
 
 pub struct Inner {
@@ -106,7 +106,7 @@ impl Timeline {
     pub fn set_spp(&self, spp: f64) {
         self.0.spp.set(spp.clamp(MIN_SPP, MAX_SPP));
         self.0.area.queue_draw();
-        if let Some(f) = &self.0.cb.borrow().zoom {
+        if let Some(f) = { let c = self.0.cb.borrow().zoom.clone(); c } {
             f();
         }
     }
@@ -123,16 +123,16 @@ impl Timeline {
         self.0.haptics.set(on);
     }
     pub fn on_scrub_start(&self, f: impl Fn() + 'static) {
-        self.0.cb.borrow_mut().start = Some(Box::new(f));
+        self.0.cb.borrow_mut().start = Some(std::rc::Rc::new(f));
     }
     pub fn on_scrub(&self, f: impl Fn(f64) + 'static) {
-        self.0.cb.borrow_mut().scrub = Some(Box::new(f));
+        self.0.cb.borrow_mut().scrub = Some(std::rc::Rc::new(f));
     }
     pub fn on_scrub_end(&self, f: impl Fn(f64) + 'static) {
-        self.0.cb.borrow_mut().end = Some(Box::new(f));
+        self.0.cb.borrow_mut().end = Some(std::rc::Rc::new(f));
     }
     pub fn on_zoom(&self, f: impl Fn() + 'static) {
-        self.0.cb.borrow_mut().zoom = Some(Box::new(f));
+        self.0.cb.borrow_mut().zoom = Some(std::rc::Rc::new(f));
     }
 
     fn move_to(&self, t0: f64) {
@@ -150,7 +150,7 @@ impl Timeline {
             self.0.last_tick.set((idx, at));
         }
         self.0.area.queue_draw();
-        if let Some(f) = &self.0.cb.borrow().scrub {
+        if let Some(f) = { let c = self.0.cb.borrow().scrub.clone(); c } {
             f(t0);
         }
     }
@@ -159,14 +159,14 @@ impl Timeline {
         self.0.fling.set(self.0.fling.get() + 1);
         self.0.interacting.set(true);
         self.0.last_tick.set(((self.center() / pick_step(self.spp()).0).floor() as i64, 0));
-        if let Some(f) = &self.0.cb.borrow().start {
+        if let Some(f) = { let c = self.0.cb.borrow().start.clone(); c } {
             f();
         }
     }
 
     fn finish(&self) {
         self.0.interacting.set(false);
-        if let Some(f) = &self.0.cb.borrow().end {
+        if let Some(f) = { let c = self.0.cb.borrow().end.clone(); c } {
             f(self.center());
         }
     }
