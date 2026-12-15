@@ -219,6 +219,7 @@ impl Pad {
         finger.add_css_class("flat");
         finger.set_visible(false);
         let back = gtk::Button::from_icon_name("edit-clear-symbolic");
+        back.set_tooltip_text(Some(t("Delete")));
         back.add_css_class("pin-key");
         back.add_css_class("flat");
         let confirm = util::button(t("Next"), &["suggested-action", "pill"]);
