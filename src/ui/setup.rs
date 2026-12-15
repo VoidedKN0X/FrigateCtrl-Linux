@@ -152,7 +152,7 @@ pub fn page(win: &Window, editing: bool) -> adw::NavigationPage {
 
     let card = util::card(12);
     card.add_css_class("padded-card");
-    let url = gtk::Entry::builder().placeholder_text("https://192.168.1.20:8971").input_purpose(gtk::InputPurpose::Url).build();
+    let url = gtk::Entry::builder().placeholder_text("https://192.168.0.20:8971").input_purpose(gtk::InputPurpose::Url).build();
     url.set_primary_icon_name(Some("network-server-symbolic"));
     if editing {
         url.set_text(&saved.base_url);

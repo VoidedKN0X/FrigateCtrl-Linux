@@ -86,7 +86,7 @@ Everything FrigateCtrl for Android does, on a Linux phone:
 
 ## Getting started
 
-1. Enter your Frigate address, e.g. `https://192.168.1.20:8971` or `https://frigate.example.com`.
+1. Enter your Frigate address, e.g. `https://192.168.0.20:8971` or `https://frigate.example.com`.
 2. Enter your Frigate username and password. Leave the username empty if your Frigate has no login (port 5000).
 3. If Frigate uses its built-in self-signed certificate, turn on **Allow self-signed certificate**.
 4. Tap **Connect**. With a self-signed certificate, check that the SHA-256 fingerprint shown matches
