@@ -12,21 +12,35 @@ use gtk::{gdk, glib};
 
 use crate::rt;
 
-const MEMORY: usize = 80;
+/// At most this many decoded bytes of pictures stay in memory (a count alone could mean hundreds of
+/// megabytes with full-size snapshots).
+const MEMORY_BYTES: usize = 24 << 20;
 
 thread_local! {
-    static MEM: RefCell<(HashMap<String, gdk::Texture>, VecDeque<String>)> = RefCell::new((HashMap::new(), VecDeque::new()));
+    static MEM: RefCell<(HashMap<String, gdk::Texture>, VecDeque<String>, usize)> = RefCell::new((HashMap::new(), VecDeque::new(), 0));
+}
+
+fn size_of(t: &gdk::Texture) -> usize {
+    (t.width().max(0) as usize) * (t.height().max(0) as usize) * 4
 }
 
 fn remember(url: &str, tex: &gdk::Texture) {
+    let size = size_of(tex);
+    if size > MEMORY_BYTES / 4 {
+        return;
+    }
     MEM.with(|m| {
-        let (map, order) = &mut *m.borrow_mut();
-        map.insert(url.to_string(), tex.clone());
+        let (map, order, bytes) = &mut *m.borrow_mut();
+        if let Some(old) = map.insert(url.to_string(), tex.clone()) {
+            *bytes -= size_of(&old);
+        }
+        *bytes += size;
         order.retain(|u| u != url);
         order.push_back(url.to_string());
-        while order.len() > MEMORY {
-            if let Some(old) = order.pop_front() {
-                map.remove(&old);
+        while *bytes > MEMORY_BYTES {
+            let Some(old) = order.pop_front() else { break };
+            if let Some(t) = map.remove(&old) {
+                *bytes -= size_of(&t);
             }
         }
     });
@@ -159,8 +173,9 @@ pub fn picture(cover: bool) -> gtk::Picture {
 /// Logged out or locked: no camera pictures stay in memory.
 pub fn clear() {
     MEM.with(|m| {
-        let (map, order) = &mut *m.borrow_mut();
+        let (map, order, bytes) = &mut *m.borrow_mut();
         map.clear();
         order.clear();
+        *bytes = 0;
     });
 }

@@ -30,7 +30,7 @@ struct Inner {
     /// A route waiting for the app to be set up and unlocked.
     pending_route: RefCell<Option<String>>,
     trust_prompt: Cell<bool>,
-    refreshers: RefCell<Vec<Rc<dyn Fn()>>>,
+    refreshers: RefCell<Vec<std::rc::Weak<dyn Fn()>>>,
     /// Keeping the screen on while watching (Android's keepScreenOn).
     inhibit: Cell<u32>,
     inhibit_count: Cell<u32>,
@@ -82,6 +82,18 @@ impl Window {
                 crate::ui::lock::left_app();
             }
         });
+        // Closed screens are freed (release.rs).
+        crate::ui::release::watch(&win, &nav);
+        // Test builds: FRIGATECTRL_TEST_CLOSE=<secs> closes the window after that long (idle measurements).
+        #[cfg(feature = "testhooks")]
+        if let Some(secs) = std::env::var("FRIGATECTRL_TEST_CLOSE").ok().and_then(|v| v.parse::<u32>().ok()) {
+            let w = win.downgrade();
+            gtk::glib::timeout_add_seconds_local_once(secs, move || {
+                if let Some(w) = w.upgrade() {
+                    gtk::prelude::GtkWindowExt::close(&w);
+                }
+            });
+        }
         let this = Self(Rc::new(Inner {
             win,
             nav,
@@ -153,11 +165,14 @@ impl Window {
         self.0.ready.get()
     }
     /// Something to refresh after an alert check (the hero card's count).
-    pub fn add_refresher(&self, f: Rc<dyn Fn()>) {
-        self.0.refreshers.borrow_mut().push(f);
+    /// `owner` keeps `f`; it goes with the owner's screen.
+    pub fn add_refresher(&self, owner: &impl IsA<gtk::Widget>, f: Rc<dyn Fn()>) {
+        let mut l = self.0.refreshers.borrow_mut();
+        l.retain(|f| f.strong_count() > 0);
+        l.push(crate::ui::release::tie(owner, f));
     }
     pub fn refresh_all(&self) {
-        let list: Vec<Rc<dyn Fn()>> = self.0.refreshers.borrow().clone();
+        let list: Vec<Rc<dyn Fn()>> = self.0.refreshers.borrow().iter().filter_map(|f| f.upgrade()).collect();
         for f in list {
             f();
         }

@@ -255,7 +255,7 @@ impl Pad {
         confirm.connect_clicked(move |_| {
             if let Some(p) = p.upgrade() {
                 let pin = p.pin.borrow().clone();
-                if let Some(c) = p.on_confirm.borrow().clone() {
+                if let Some(c) = { let v = p.on_confirm.borrow().clone(); v } {
                     c(&pin);
                 }
             }
@@ -279,7 +279,7 @@ impl Pad {
                 gtk::gdk::Key::Return | gtk::gdk::Key::KP_Enter => {
                     let pin = p.pin.borrow().clone();
                     if p.confirm.is_visible() {
-                        if let Some(c) = p.on_confirm.borrow().clone() {
+                        if let Some(c) = { let v = p.on_confirm.borrow().clone(); v } {
                             c(&pin);
                         }
                     }
@@ -300,7 +300,7 @@ impl Pad {
         }
         self.pin.borrow_mut().push_str(d);
         self.redraw();
-        if let Some(f) = self.on_digit.borrow().clone() {
+        if let Some(f) = { let v = self.on_digit.borrow().clone(); v } {
             let pin = self.pin.borrow().clone();
             f(&pin);
         }

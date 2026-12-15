@@ -26,3 +26,14 @@ keyring items, so it never touches a running FrigateCtrl or its secrets; use it 
 `XDG_CONFIG_HOME`/`XDG_DATA_HOME`/`XDG_CACHE_HOME`), `FRIGATECTRL_TAB=explore|exports|health`,
 `FRIGATECTRL_PAGE=you|settings|notifications|camera:<name>|history:<name>|wall:|birdseye|motion:<name>`,
 and `RUST_LOG=frigatectrl=debug` (more log output).
+
+### Long runs and large text (test builds)
+
+`FRIGATECTRL_TEST_SOAK=5` goes back to the first screen and opens the next screen every 5 s, round and round
+(`FRIGATECTRL_TEST_SOAK_ONLY=a,b` only those steps; `blank` is a plain page to compare with), to watch memory,
+threads and file descriptors over 10 minutes. `FRIGATECTRL_TEST_FONT=1.25` or `CTRL_FONT_SCALE=1.25` scales text
+like the system's text size and prints `TEST overflow` lines for anything wider than the window.
+`CTRL_TEST_RELEASE=1` reports whether closed screens are freed (release.rs; `=0` keeps their handlers).
+`FRIGATECTRL_TEST_CLOSE=<secs>` closes the window after that long (to measure the app hidden or quitting).
+`FRIGATECTRL_TEST_FRAMES=12` scrolls the longest visible list for 4 s after 12 s and prints the frame times.
+Run these in a private headless phoc (WLR_BACKENDS=headless, temp HOME/XDG, private D-Bus, throwaway keyring).

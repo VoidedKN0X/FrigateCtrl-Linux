@@ -11,8 +11,23 @@ pub mod lock;
 pub mod motion;
 pub mod notifications;
 pub mod ratio;
+#[cfg(feature = "testhooks")]
+pub mod frametest;
+/// Test builds: frametest.rs reports the bar's blur; this app has none (as on Android).
+#[cfg(feature = "testhooks")]
+pub mod blurbar {
+    pub fn enabled() -> bool {
+        false
+    }
+    pub fn radius() -> f32 {
+        0.0
+    }
+}
+pub mod release;
 pub mod settings;
 pub mod setup;
+#[cfg(feature = "testhooks")]
+pub mod soak;
 pub mod timeline;
 pub mod util;
 pub mod wall;

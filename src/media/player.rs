@@ -38,7 +38,8 @@ impl Player {
         let weak: Rc<RefCell<Option<std::rc::Weak<Inner>>>> = Rc::new(RefCell::new(None));
         let w2 = weak.clone();
         let sink = crate::media::live::paintable_sink(pic, move || {
-            if let Some(i) = w2.borrow().as_ref().and_then(|w| w.upgrade()) {
+            let i = w2.borrow().as_ref().and_then(|w| w.upgrade());
+            if let Some(i) = i {
                 if let Some(f) = { let c = i.cb.borrow().frame.clone(); c } {
                     f();
                 }

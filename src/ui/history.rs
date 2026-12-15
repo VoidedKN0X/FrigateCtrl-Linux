@@ -1089,6 +1089,13 @@ fn events_sheet(h: &Rc<Hist>) {
         })
     };
     redraw.replace(Some(draw.clone()));
+    // The redraw holds itself: let go once the list is closed (release.rs).
+    {
+        let r = redraw.clone();
+        crate::ui::release::on_close(&list, move || {
+            r.take();
+        });
+    }
     for (i, (k, l)) in [("0", t("All")), ("1", t("Unreviewed")), ("2", t("Alerts"))].iter().enumerate() {
         let _ = k;
         let c = util::chip(l, i == 0);

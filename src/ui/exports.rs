@@ -365,6 +365,7 @@ pub fn player_page(e: &frigate::Export) -> adw::NavigationPage {
     let controls = util::hbox(8);
     util::margins(&controls, 8, 16, 16);
     let play = gtk::Button::from_icon_name("media-playback-pause-symbolic");
+    play.set_tooltip_text(Some(t("Pause")));
     play.add_css_class("play-button");
     play.add_css_class("small");
     let pos = util::line("0:00", &["mono", "caption"]);
@@ -397,7 +398,10 @@ pub fn player_page(e: &frigate::Export) -> adw::NavigationPage {
         e2.set_visible(true);
     });
     let pb = play.clone();
-    player.on_playing(move |on| pb.set_icon_name(if on { "media-playback-pause-symbolic" } else { "media-playback-start-symbolic" }));
+    player.on_playing(move |on| {
+        pb.set_icon_name(if on { "media-playback-pause-symbolic" } else { "media-playback-start-symbolic" });
+        pb.set_tooltip_text(Some(if on { t("Pause") } else { t("Play") }));
+    });
     let p2 = player.clone();
     play.connect_clicked(move |_| p2.toggle());
     let p2 = player.clone();

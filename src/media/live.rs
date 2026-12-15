@@ -155,7 +155,7 @@ impl Live {
         let w = Rc::downgrade(&live.0);
         live.0.root.connect_map(move |_| {
             if let Some(i) = w.upgrade() {
-                if let Some(id) = i.pending_stop.borrow_mut().take() {
+                if let Some(id) = { let v = i.pending_stop.borrow_mut().take(); v } {
                     id.remove();
                 }
                 Live(i).start();
@@ -248,7 +248,7 @@ impl Live {
                 });
                 self.0.snap_timer.replace(Some(id));
             }
-        } else if let Some(id) = self.0.snap_timer.borrow_mut().take() {
+        } else if let Some(id) = { let v = self.0.snap_timer.borrow_mut().take(); v } {
             id.remove();
         }
     }
@@ -297,7 +297,9 @@ impl Live {
         self.0.running.set(false);
         self.0.feed.replace(None);
         self.0.bus_watch.replace(None);
-        if let Some(p) = self.0.pipeline.borrow_mut().take() {
+        // Not borrowed while it stops (stopping can call back into the player).
+        let p = self.0.pipeline.borrow_mut().take();
+        if let Some(p) = p {
             let _ = p.set_state(gst::State::Null);
         }
         self.show_snap(false);

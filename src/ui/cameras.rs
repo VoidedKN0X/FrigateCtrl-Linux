@@ -248,7 +248,7 @@ pub fn view(win: &Window) -> gtk::Widget {
     util::on_pull(&scroll, move || l2());
     // After each alert check, and when coming back to the tab.
     let l3 = load.clone();
-    win.add_refresher(Rc::new(move || l3()));
+    win.add_refresher(&scroll, Rc::new(move || l3()));
     let last = Rc::new(Cell::new(glib::monotonic_time()));
     let l4 = load.clone();
     scroll.connect_map(move |_| {

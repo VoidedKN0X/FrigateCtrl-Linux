@@ -450,7 +450,7 @@ pub fn send_test(camera: Option<String>) {
 pub fn schedule() {
     let p = prefs::load();
     TIMER.with(|t| {
-        if let Some(id) = t.borrow_mut().take() {
+        if let Some(id) = { let v = t.borrow_mut().take(); v } {
             id.remove();
         }
     });
@@ -534,7 +534,7 @@ pub fn on_wake(trigger: ntfyctrl::Trigger, work: ntfyctrl::Work) {
 /// Logging out: checks stop, shown alerts and what was seen go.
 pub fn sign_out() {
     TIMER.with(|t| {
-        if let Some(id) = t.borrow_mut().take() {
+        if let Some(id) = { let v = t.borrow_mut().take(); v } {
             id.remove();
         }
     });

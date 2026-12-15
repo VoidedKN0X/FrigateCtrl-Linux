@@ -332,12 +332,19 @@ pub fn page(win: &Window, camera: &str) -> adw::NavigationPage {
     win.keep_awake_while_shown(&content);
     // Landscape: the video fills the screen.
     let land = adw::Breakpoint::new(adw::BreakpointCondition::new_ratio(adw::BreakpointConditionRatioType::MinAspectRatio, 4, 3));
-    let s2 = s.clone();
-    land.connect_apply(move |_| s2.set_immersive(true));
-    let s2 = s.clone();
+    // Weak: the breakpoint isn't a widget, so closing the screen doesn't drop these handlers.
+    let s2 = Rc::downgrade(&s);
+    land.connect_apply(move |_| {
+        if let Some(s2) = s2.upgrade() {
+            s2.set_immersive(true);
+        }
+    });
+    let s2 = Rc::downgrade(&s);
     land.connect_unapply(move |_| {
-        if !s2.fullscreen.get() {
-            s2.set_immersive(false);
+        if let Some(s2) = s2.upgrade() {
+            if !s2.fullscreen.get() {
+                s2.set_immersive(false);
+            }
         }
     });
     bin.add_breakpoint(land);
@@ -367,8 +374,10 @@ pub fn page(win: &Window, camera: &str) -> adw::NavigationPage {
             s2.win.pop();
         }
     });
-    let s2 = s.clone();
+    // Weak: the zoom keeps its listeners, and the screen keeps the zoom.
+    let s2 = Rc::downgrade(&s);
     zoom.on_change(move |z| {
+        let Some(s2) = s2.upgrade() else { return };
         s2.zoom_chip.set_visible(z > 1.01);
         s2.zoom_chip.set_label(&f("{a0}× · reset", &[("a0", &format!("{z:.1}") as &dyn std::fmt::Display)]));
     });

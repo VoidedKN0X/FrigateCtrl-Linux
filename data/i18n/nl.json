@@ -177,6 +177,7 @@
 "Instant alerts with ntfy": "Meteen waarschuwingen met ntfy",
 "Invalid clip name": "Ongeldige naam voor de clip",
 "Keep screen on": "Scherm aan houden",
+"Keeps FrigateCtrl running after you close it, and starts it when you log in": "Houdt FrigateCtrl actief nadat je het sluit en start het wanneer je inlogt",
 "LIVE": "LIVE",
 "Last 24 hours": "Laatste 24 uur",
 "Last 3 days": "Laatste 3 dagen",
@@ -249,6 +250,7 @@
 "Off (most secure): your login is also encrypted with your app PIN, and alerts wait until you unlock FrigateCtrl. On: your login is encrypted with the phone's key only, so alerts arrive while the app is locked, without the camera picture until you unlock.": "Uit (het veiligst): je login is ook versleuteld met je app-pincode, en waarschuwingen wachten tot je FrigateCtrl ontgrendelt. Aan: je login is alleen versleuteld met de sleutel van de telefoon, dus waarschuwingen komen binnen terwijl de app vergrendeld is, zonder camerabeeld tot je ontgrendelt.",
 "Off · get a notification with the snapshot for new alerts": "Uit · krijg een melding met de snapshot bij nieuwe waarschuwingen",
 "Off: FrigateCtrl doesn't check anything in the background.": "Uit: FrigateCtrl controleert niets op de achtergrond.",
+"Off: FrigateCtrl stops when you close it and doesn't start when you log in, so alerts are only notified while it's open.": "Uit: FrigateCtrl stopt wanneer je het sluit en start niet wanneer je inlogt, dus meldingen komen alleen terwijl het open is.",
 "Offline · showing last data": "Offline · laatste gegevens",
 "On · new alerts with their snapshot": "Aan · nieuwe waarschuwingen met hun snapshot",
 "Only https addresses have a certificate": "Alleen https-adressen hebben een certificaat",
@@ -288,6 +290,7 @@
 "Replace these settings?": "Deze instellingen vervangen?",
 "Report a bug": "Meld een fout",
 "Retry": "Opnieuw proberen",
+"Run in the background": "Op de achtergrond draaien",
 "Save": "Bewaren",
 "Save & reconnect": "Bewaren en opnieuw verbinden",
 "Save a picture of each detected object": "Een foto bewaren van elk gedetecteerd object",
@@ -359,6 +362,7 @@
 "The server address and saved login will be removed from this phone, and the app lock is turned off.": "Het serveradres en de bewaarde login worden van deze telefoon verwijderd, en de app-vergrendeling wordt uitgezet.",
 "The server didn't present a certificate": "De server gaf geen certificaat",
 "The server redirected to another address": "De server stuurde door naar een ander adres",
+"The server's answer couldn't be read": "Het antwoord van de server kon niet gelezen worden",
 "The server's certificate changed since you trusted it": "Het certificaat van de server is veranderd sinds je het vertrouwde",
 "The server's certificate has changed since you trusted it. If you replaced it yourself, check and trust the new one in Settings › Server & login.": "Het certificaat van de server is veranderd sinds je het vertrouwde. Heb je het zelf vervangen, controleer en vertrouw het nieuwe dan in Instellingen › Server en login.",
 "Theme": "Thema",
@@ -440,9 +444,5 @@
 "{a0}% changed": "{a0}% veranderd",
 "{a0}: {a1}": "{a0}: {a1}",
 "{a0}× · reset": "{a0}× · terugzetten",
-"• {a0}: {a1} → {a2}": "• {a0}: {a1} → {a2}",
-"Run in the background": "Op de achtergrond draaien",
-"Keeps FrigateCtrl running after you close it, and starts it when you log in": "Houdt FrigateCtrl actief nadat je het sluit en start het wanneer je inlogt",
-"Off: FrigateCtrl stops when you close it and doesn't start when you log in, so alerts are only notified while it's open.": "Uit: FrigateCtrl stopt wanneer je het sluit en start niet wanneer je inlogt, dus meldingen komen alleen terwijl het open is.",
-"The server's answer couldn't be read": "Het antwoord van de server kon niet gelezen worden"
+"• {a0}: {a1} → {a2}": "• {a0}: {a1} → {a2}"
 }

@@ -155,5 +155,19 @@ pub fn page(win: &Window) -> adw::NavigationPage {
         let w = win.clone();
         gtk::glib::timeout_add_local_once(std::time::Duration::from_millis(600), move || crate::ui::debug_page(&w, &p));
     }
+    // FRIGATECTRL_TEST_SOAK=<secs> (test builds): every few seconds the next tab or screen, for long runs.
+    #[cfg(feature = "testhooks")]
+    {
+        let steps = ["cameras", "explore", "exports", "health", "you", "settings", "notifications", "camera:front_door", "history:front_door", "wall:", "birdseye", "motion:driveway", "camera:garden"]
+            .into_iter()
+            .map(|t| {
+                let w = win.clone();
+                (t, std::rc::Rc::new(move || crate::ui::debug_page(&w, t)) as std::rc::Rc<dyn Fn()>)
+            })
+            .collect();
+        crate::ui::soak::start(win.widget(), "FRIGATECTRL_TEST_SOAK", "FRIGATECTRL_TEST_FONT", steps);
+        // FRIGATECTRL_TEST_FRAMES=12: after 12 s, scrolls the longest visible list for 4 s and prints the frame times.
+        crate::ui::frametest::schedule(win.widget(), "FRIGATECTRL_TEST_FRAMES");
+    }
     adw::NavigationPage::builder().title("FrigateCtrl").tag("home").child(&overlay).build()
 }

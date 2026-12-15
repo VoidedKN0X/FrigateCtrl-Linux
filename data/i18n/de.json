@@ -177,6 +177,7 @@
 "Instant alerts with ntfy": "Sofortige Alarme mit ntfy",
 "Invalid clip name": "Ungültiger Clipname",
 "Keep screen on": "Bildschirm anlassen",
+"Keeps FrigateCtrl running after you close it, and starts it when you log in": "Lässt FrigateCtrl nach dem Schließen weiterlaufen und startet es bei der Anmeldung",
 "LIVE": "LIVE",
 "Last 24 hours": "Letzte 24 Stunden",
 "Last 3 days": "Letzte 3 Tage",
@@ -249,6 +250,7 @@
 "Off (most secure): your login is also encrypted with your app PIN, and alerts wait until you unlock FrigateCtrl. On: your login is encrypted with the phone's key only, so alerts arrive while the app is locked, without the camera picture until you unlock.": "Aus (am sichersten): Deine Anmeldung ist zusätzlich mit deiner App-PIN verschlüsselt und Alarme warten, bis du FrigateCtrl entsperrst. An: Deine Anmeldung ist nur mit dem Schlüssel des Handys verschlüsselt, daher kommen Alarme auch bei gesperrter App an, ohne das Kamerabild bis zum Entsperren.",
 "Off · get a notification with the snapshot for new alerts": "Aus · erhalte bei neuen Alarmen eine Benachrichtigung mit Schnappschuss",
 "Off: FrigateCtrl doesn't check anything in the background.": "Aus: FrigateCtrl prüft nichts im Hintergrund.",
+"Off: FrigateCtrl stops when you close it and doesn't start when you log in, so alerts are only notified while it's open.": "Aus: FrigateCtrl endet beim Schließen und startet nicht bei der Anmeldung, Warnungen kommen also nur, solange es geöffnet ist.",
 "Offline · showing last data": "Offline · letzte Daten werden angezeigt",
 "On · new alerts with their snapshot": "An · neue Alarme mit Schnappschuss",
 "Only https addresses have a certificate": "Nur https-Adressen haben ein Zertifikat",
@@ -288,6 +290,7 @@
 "Replace these settings?": "Diese Einstellungen ersetzen?",
 "Report a bug": "Fehler melden",
 "Retry": "Wiederholen",
+"Run in the background": "Im Hintergrund ausführen",
 "Save": "Speichern",
 "Save & reconnect": "Speichern und neu verbinden",
 "Save a picture of each detected object": "Ein Bild von jedem erkannten Objekt speichern",
@@ -359,6 +362,7 @@
 "The server address and saved login will be removed from this phone, and the app lock is turned off.": "Die Serveradresse und die gespeicherte Anmeldung werden von diesem Handy entfernt und die App-Sperre wird ausgeschaltet.",
 "The server didn't present a certificate": "Der Server hat kein Zertifikat vorgelegt",
 "The server redirected to another address": "Der Server hat an eine andere Adresse weitergeleitet",
+"The server's answer couldn't be read": "Die Antwort des Servers konnte nicht gelesen werden",
 "The server's certificate changed since you trusted it": "Das Zertifikat des Servers hat sich geändert, seit du ihm vertraut hast",
 "The server's certificate has changed since you trusted it. If you replaced it yourself, check and trust the new one in Settings › Server & login.": "Das Zertifikat des Servers hat sich geändert, seit du ihm vertraut hast. Wenn du es selbst ersetzt hast, prüfe das neue und vertraue ihm unter Einstellungen › Server und Anmeldung.",
 "Theme": "Design",
@@ -440,9 +444,5 @@
 "{a0}% changed": "{a0}% verändert",
 "{a0}: {a1}": "{a0}: {a1}",
 "{a0}× · reset": "{a0}× · zurücksetzen",
-"• {a0}: {a1} → {a2}": "• {a0}: {a1} → {a2}",
-"Run in the background": "Im Hintergrund ausführen",
-"Keeps FrigateCtrl running after you close it, and starts it when you log in": "Lässt FrigateCtrl nach dem Schließen weiterlaufen und startet es bei der Anmeldung",
-"Off: FrigateCtrl stops when you close it and doesn't start when you log in, so alerts are only notified while it's open.": "Aus: FrigateCtrl endet beim Schließen und startet nicht bei der Anmeldung, Warnungen kommen also nur, solange es geöffnet ist.",
-"The server's answer couldn't be read": "Die Antwort des Servers konnte nicht gelesen werden"
+"• {a0}: {a1} → {a2}": "• {a0}: {a1} → {a2}"
 }
