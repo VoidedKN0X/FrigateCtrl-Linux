@@ -8,7 +8,7 @@ sh scripts/build-phone.sh --release
 R=target/release-pkg/FrigateCtrl-Linux-$V-aarch64-alpine
 rm -rf "$R"; mkdir -p "$R"
 cp target/aarch64-unknown-linux-musl/release/frigatectrl "$R/"
-cp data/com.vknxworks.FrigateCtrl.desktop data/icons/com.vknxworks.FrigateCtrl.png LICENSE "$R/"
+cp data/com.vknxworks.FrigateCtrl.desktop data/com.vknxworks.FrigateCtrl.metainfo.xml data/icons/com.vknxworks.FrigateCtrl.png LICENSE "$R/"
 cat > "$R/install.sh" <<'INST'
 #!/bin/sh
 # Installs FrigateCtrl for the current user (no root). Run on the phone:  sh install.sh
