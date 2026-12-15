@@ -11,6 +11,14 @@ app. No Android runtime, no emulation, no web view.
 
 Part of the Ctrl series by VKNXWorks.
 
+## Screenshots
+
+<p>
+  <img src="data/screenshots/1-cameras.png" width="200" alt="Cameras with live pictures and new alerts">
+  <img src="data/screenshots/2-explore.png" width="200" alt="Explore tracked objects by time, camera and kind">
+  <img src="data/screenshots/3-settings.png" width="200" alt="Settings">
+</p>
+
 ## Install on your phone (postmarketOS / Alpine, aarch64)
 
 **With apk (recommended).** Add the [Ctrl apk repository](https://github.com/VoidedKN0X/ctrl-apk) to the phone once (three commands, in its README), then:

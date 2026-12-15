@@ -41,6 +41,20 @@
     <control>keyboard</control>
     <control>pointing</control>
   </supports>
+  <screenshots>
+    <screenshot type="default">
+      <image>https://raw.githubusercontent.com/VoidedKN0X/FrigateCtrl-Linux/main/data/screenshots/1-cameras.png</image>
+      <caption>Cameras with live pictures and new alerts</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/VoidedKN0X/FrigateCtrl-Linux/main/data/screenshots/2-explore.png</image>
+      <caption>Explore tracked objects by time, camera and kind</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/VoidedKN0X/FrigateCtrl-Linux/main/data/screenshots/3-settings.png</image>
+      <caption>Settings</caption>
+    </screenshot>
+  </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
     <release version="1.0.6" date="2026-12-15">
