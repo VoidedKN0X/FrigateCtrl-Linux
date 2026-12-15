@@ -41,7 +41,7 @@ struct Ex {
 
 pub fn view(win: &Window) -> gtk::Widget {
     let col = util::vbox(10);
-    util::margins(&col, 0, 20, 120);
+    util::margins(&col, 0, 20, 104);
     let (title, _) = tab_title(t("Tracked objects"), t("Explore"));
     col.append(&title);
     let search = gtk::SearchEntry::new();

@@ -26,10 +26,10 @@ button.suggested-action { background: var(--ctrl-strong); color: var(--ctrl-on-s
 progressbar > trough { background: var(--ctrl-track); }
 progressbar > trough > progress { background: var(--accent-bg-color); }
 
-/* The floating tab bar (CtrlBottomBar): a pill only as wide as its tabs, 60 tall, 28 above the bottom,
+/* The floating tab bar (CtrlBottomBar): a pill only as wide as its tabs, 60 tall, 12 above the bottom,
    in the bar tone (42% see-through, solid with "Reduce transparency") with a thin edge and a soft shadow. */
 .ctrl-tabbar {
-  margin: 0 20px 28px 20px;
+  margin: 0 20px 12px 20px;
   padding: 0 6px;
   min-height: 60px;
   border-radius: 999px;
@@ -168,4 +168,4 @@ row.error, row.error label.title { color: var(--destructive-color); }
    right (20 on both sides, as on Android). */
 headerbar.tab-header { padding: 10px 14px 4px 10px; min-height: 52px; background: var(--window-bg-color); box-shadow: none; }
 /* Toasts over the floating tab bar's height while the tabs show. */
-toastoverlay.above-bar > toast { margin-bottom: 84px; }
+toastoverlay.above-bar > toast { margin-bottom: 68px; }

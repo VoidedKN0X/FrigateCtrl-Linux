@@ -29,7 +29,7 @@ struct State {
 
 pub fn view(win: &Window) -> gtk::Widget {
     let col = util::vbox(10);
-    util::margins(&col, 0, 16, 120);
+    util::margins(&col, 0, 16, 104);
     let body = util::vbox(10);
     let scroll = util::scroll(&util::clamp(&col));
     let group = Rc::new(RefCell::new(None::<String>));

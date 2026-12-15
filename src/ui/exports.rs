@@ -47,7 +47,7 @@ struct Tab {
 
 pub fn view(win: &Window) -> gtk::Widget {
     let col = util::vbox(8);
-    util::margins(&col, 0, 20, 120);
+    util::margins(&col, 0, 20, 104);
     let (title, sub) = tab_title(t("FRIGATE · EXPORTS"), t("Exports"));
     col.append(&title);
     let body = util::vbox(0);

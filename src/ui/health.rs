@@ -65,7 +65,7 @@ struct Health {
 
 pub fn view(_win: &Window) -> gtk::Widget {
     let col = util::vbox(10);
-    util::margins(&col, 0, 20, 120);
+    util::margins(&col, 0, 20, 104);
     let (title, sub) = tab_title(t("Frigate · connecting"), t("System health"));
     col.append(&title);
     let body = util::vbox(10);
