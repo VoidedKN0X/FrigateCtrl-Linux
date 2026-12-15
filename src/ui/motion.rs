@@ -66,8 +66,11 @@ pub fn page(_win: &Window, camera: &str, on_open: Rc<dyn Fn(f64)>) -> adw::Navig
     tv.set_content(Some(&util::scroll(&col)));
     let page = adw::NavigationPage::builder().title(t("Motion search")).child(&tv).build();
     let ms = Rc::new(Ms { camera: camera.to_string(), rect: Cell::new((0.25, 0.25, 0.75, 0.75)), hours: Cell::new(6), running: Cell::new(false), epoch: Cell::new(0), job: RefCell::new(None), area: area.clone(), action, results, on_open });
-    let m2 = ms.clone();
+    // Weak: a draw function isn't a signal handler, so closing the screen doesn't drop it (it
+    // held the screen's state, which holds the drawing area: neither was ever freed).
+    let m2 = Rc::downgrade(&ms);
     area.set_draw_func(move |_, cr, w, h| {
+        let Some(m2) = m2.upgrade() else { return };
         let (l, tp, r, b) = m2.rect.get();
         let (w, h) = (w as f64, h as f64);
         let a = crate::theme::accent_rgba();

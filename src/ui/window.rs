@@ -147,10 +147,21 @@ impl Window {
     pub fn pop(&self) {
         self.0.nav.pop();
     }
+    /// Shows a toast, above the floating tab bar when the tabs show (Android's snackbar sits over
+    /// the bottom bar).
+    fn show_toast(&self, toast: adw::Toast) {
+        let tabs = self.0.nav.visible_page().and_then(|p| p.tag()).is_some_and(|t| t == "home");
+        if tabs {
+            self.0.toasts.add_css_class("above-bar");
+        } else {
+            self.0.toasts.remove_css_class("above-bar");
+        }
+        self.0.toasts.add_toast(toast);
+    }
     pub fn toast(&self, text: &str) {
         let t = adw::Toast::new(text);
         t.set_timeout(4);
-        self.0.toasts.add_toast(t);
+        self.show_toast(t);
     }
     pub fn set_tabs(&self, s: Option<adw::ViewStack>) {
         self.0.tabs.replace(s);

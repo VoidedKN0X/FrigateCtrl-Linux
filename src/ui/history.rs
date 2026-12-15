@@ -742,10 +742,20 @@ pub fn page(win: &Window, camera: &str, start_at: Option<f64>) -> adw::Navigatio
     land.add_setter(&toolbar, "reveal-top-bars", Some(&false.to_value()));
     land.add_setter(&middle, "visible", Some(&false.to_value()));
     land.add_setter(&land_buttons, "visible", Some(&true.to_value()));
-    let f2 = frame.clone();
-    land.connect_apply(move |_| f2.set_fill(true));
-    let f2 = frame.clone();
-    land.connect_unapply(move |_| f2.set_fill(false));
+    // Weak: the breakpoint isn't a widget, so closing the screen doesn't drop these handlers (they
+    // kept the video frame and everything in it).
+    let f2 = frame.downgrade();
+    land.connect_apply(move |_| {
+        if let Some(f) = f2.upgrade() {
+            f.set_fill(true);
+        }
+    });
+    let f2 = frame.downgrade();
+    land.connect_unapply(move |_| {
+        if let Some(f) = f2.upgrade() {
+            f.set_fill(false);
+        }
+    });
     bin.add_breakpoint(land);
     let page = adw::NavigationPage::builder().title(t("History")).child(&bin).build();
     win.keep_awake_while_shown(&content);
@@ -988,9 +998,18 @@ pub fn page(win: &Window, camera: &str, start_at: Option<f64>) -> adw::Navigatio
         }
     });
     // Leaving for good lets go of the players (and their decoders).
+    // (The navigation view outlives the screen: the handler goes when the screen has.)
     let (h2, pg) = (Rc::downgrade(&h), page.downgrade());
-    win.nav().connect_popped(move |_, popped| {
-        if pg.upgrade().as_ref() == Some(popped) {
+    let id: Rc<RefCell<Option<glib::SignalHandlerId>>> = Default::default();
+    let id2 = id.clone();
+    let handler = win.nav().connect_popped(move |nav, popped| {
+        let Some(page) = pg.upgrade() else {
+            if let Some(i) = id2.take() {
+                nav.disconnect(i);
+            }
+            return;
+        };
+        if &page == popped {
             if let Some(h) = h2.upgrade() {
                 h.player.stop();
                 if let Some(p) = &h.preview {
@@ -998,8 +1017,12 @@ pub fn page(win: &Window, camera: &str, start_at: Option<f64>) -> adw::Navigatio
                 }
                 h.load_gen.set(h.load_gen.get() + 1);
             }
+            if let Some(i) = id2.take() {
+                nav.disconnect(i);
+            }
         }
     });
+    id.replace(Some(handler));
     // Leaving or locking pauses.
     let h2 = h.clone();
     page.connect_hidden(move |_| h2.player.pause());
