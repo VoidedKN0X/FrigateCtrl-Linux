@@ -159,7 +159,8 @@ impl Window {
         self.0.toasts.add_toast(toast);
     }
     pub fn toast(&self, text: &str) {
-        let t = adw::Toast::new(text);
+        // Plain text: a "&" or "<" in it isn't markup (the message stayed empty).
+        let t = adw::Toast::builder().title(text).use_markup(false).build();
         t.set_timeout(4);
         self.show_toast(t);
     }

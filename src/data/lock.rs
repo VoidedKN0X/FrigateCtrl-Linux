@@ -22,6 +22,7 @@ use ring::aead::{AES_256_GCM, Aad, LessSafeKey, Nonce, UnboundKey};
 use ring::rand::{SecureRandom, SystemRandom};
 use serde::{Deserialize, Serialize};
 
+use super::guard;
 use super::keyring;
 
 pub const PIN_MIN: usize = 6;
@@ -32,6 +33,8 @@ const MAX_TRIES: u32 = 5;
 const PIN_EVERY_S: f64 = 72.0 * 3600.0;
 
 static KEY: Mutex<Option<Vec<u8>>> = Mutex::new(None);
+/// The keyring knows of a lock (see [reconcile]): the lock is on even when lock.json is gone.
+static MARKED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 #[derive(Default, Serialize, Deserialize)]
 #[serde(default)]
@@ -131,7 +134,55 @@ async fn derive(pin: &str, salt: &[u8], pepper: Vec<u8>) -> Vec<u8> {
 
 /// A PIN is set, so the app lock is on.
 pub fn enabled() -> bool {
-    !read().pin_wrapped.is_empty()
+    !read().pin_wrapped.is_empty() || MARKED.load(std::sync::atomic::Ordering::SeqCst)
+}
+
+/// Writes the keyring's copy of the lock state (that a lock is set, the wrong-PIN count and wait).
+/// Blocking (a keyring call): only from a worker thread.
+fn save_mark_blocking(failed: u32, wait_s: f64) {
+    if guard::mark_save(crate::app_id(), &guard::Mark { on: true, failed, wait_ms: (wait_s.max(0.0) * 1000.0) as i64 }) {
+        MARKED.store(true, std::sync::atomic::Ordering::SeqCst);
+    }
+}
+
+async fn save_mark(f: &File) {
+    let (failed, wait) = (f.failed, f.lockout_remaining);
+    let _ = tokio::task::spawn_blocking(move || save_mark_blocking(failed, wait)).await;
+}
+
+/// Call once at start (on a thread: it asks the keyring): brings lock.json and the keyring's copy
+/// in line. A lock the keyring knows of stays on when lock.json was deleted (the PIN can't be
+/// checked any more then: "Forgot PIN?" is the way on), and the larger wrong-PIN count and wait
+/// win, so deleting the file doesn't reset the wait either. A lock set by a release before this
+/// is written to the keyring here. With a keyring that doesn't answer, lock.json is what counts.
+/// True when a lock was turned back on: the caller shows the lock screen.
+pub fn reconcile() -> bool {
+    let mut restored = false;
+    let mut f = read();
+    match guard::mark_load(crate::app_id()) {
+        Ok(Some(m)) if m.on => {
+            restored = f.pin_wrapped.is_empty();
+            MARKED.store(true, std::sync::atomic::Ordering::SeqCst);
+            let mut changed = false;
+            if m.failed > f.failed {
+                f.failed = m.failed;
+                changed = true;
+            }
+            let wait = m.wait_ms as f64 / 1000.0;
+            if wait > f.lockout_remaining.max(0.0) {
+                f.lockout_remaining = wait;
+                f.lockout_base = uptime();
+                f.lockout_boot = boot_id();
+                changed = true;
+            }
+            if changed {
+                write(&f);
+            }
+        }
+        Ok(_) if !f.pin_wrapped.is_empty() => save_mark_blocking(f.failed, f.lockout_remaining),
+        _ => {}
+    }
+    restored
 }
 
 pub fn bio_enabled() -> bool {
@@ -186,6 +237,7 @@ pub async fn set_up(pin: &str) -> bool {
     keyring::delete("lock-bio").await;
     mark_pin_used(&mut f);
     write(&f);
+    save_mark(&f).await;
     *KEY.lock().unwrap() = Some(key);
     true
 }
@@ -233,12 +285,17 @@ pub async fn unlock_with_pin(pin: &str) -> PinResult {
             f.lockout_boot = boot_id();
             write(&f);
         }
+        save_mark(&read()).await;
         return PinResult::Wrong;
     };
     let mut f = read();
     f.failed = 0;
     mark_pin_used(&mut f);
     write(&f);
+    // The keyring's copy is written on the first unlock with this version and after wrong tries.
+    if fails > 1 || !MARKED.load(std::sync::atomic::Ordering::SeqCst) {
+        save_mark(&f).await;
+    }
     *KEY.lock().unwrap() = Some(key);
     PinResult::Ok
 }
@@ -291,7 +348,7 @@ pub async fn unlock_with_bio() -> bool {
 /// Wipes the vault key from memory: the app is locked.
 pub fn close() {
     if let Some(mut k) = KEY.lock().unwrap().take() {
-        k.iter_mut().for_each(|b| *b = 0);
+        guard::wipe(&mut k);
     }
 }
 
@@ -301,6 +358,8 @@ pub async fn disable() {
     keyring::delete("lock-bio").await;
     keyring::delete("lock-pepper").await;
     let _ = std::fs::remove_file(path());
+    let _ = tokio::task::spawn_blocking(|| guard::mark_clear(crate::app_id())).await;
+    MARKED.store(false, std::sync::atomic::Ordering::SeqCst);
 }
 
 pub fn is_sealed(v: &str) -> bool {

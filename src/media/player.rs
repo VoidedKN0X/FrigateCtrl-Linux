@@ -35,6 +35,10 @@ impl Player {
     pub fn new(pic: &gtk::Picture, with_audio: bool) -> Option<Player> {
         crate::media::live::init();
         let playbin = gst::ElementFactory::make("playbin").build().ok()?;
+        // Recordings play with their sound. The live view mutes the app's stream ("Start without
+        // sound"), and the phone's sound server remembers that per app: without this, recordings
+        // stayed silent after a muted live view.
+        playbin.set_property("mute", false);
         let weak: Rc<RefCell<Option<std::rc::Weak<Inner>>>> = Rc::new(RefCell::new(None));
         let w2 = weak.clone();
         let sink = crate::media::live::paintable_sink(pic, move || {
