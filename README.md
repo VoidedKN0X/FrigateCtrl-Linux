@@ -1,6 +1,6 @@
 # FrigateCtrl for Linux phones
 
-[![Tests](https://github.com/VoidedKN0X/FrigateCtrl-Linux/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/VoidedKN0X/FrigateCtrl-Linux/actions/workflows/ci.yml)
+[![Tests](https://github.com/VoidedKN0X/FrigateCtrl-Linux/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/VoidedKN0X/FrigateCtrl-Linux/actions/workflows/ci.yml) [![Latest release](https://img.shields.io/github/v/release/VoidedKN0X/FrigateCtrl-Linux?label=release)](https://github.com/VoidedKN0X/FrigateCtrl-Linux/releases/latest) [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
 
 **Watch and review your Frigate cameras from your phone.**
 
@@ -18,29 +18,6 @@ Part of the Ctrl series by VKNXWorks.
   <img src="data/screenshots/2-explore.png" width="200" alt="Explore tracked objects by time, camera and kind">
   <img src="data/screenshots/3-settings.png" width="200" alt="Settings">
 </p>
-
-## Install on your phone (postmarketOS / Alpine, aarch64)
-
-**With apk (recommended).** Add the [Ctrl apk repository](https://github.com/VoidedKN0X/ctrl-apk) to the phone once (three commands, in its README), then:
-
-```sh
-sudo apk add frigatectrl
-```
-
-It installs in `/usr` with everything it needs, and updates with the rest of the system (`sudo apk upgrade`, or GNOME Software's updates).
-
-**Or by hand, from a release:**
-
-Download `FrigateCtrl-Linux-<version>-aarch64-alpine.tar.gz` from the
-[latest release](https://github.com/VoidedKN0X/FrigateCtrl-Linux/releases/latest), then on the phone:
-
-```sh
-sudo apk add gtk4.0 libadwaita gnome-keyring gst-plugins-base gst-plugins-good gst-plugins-bad gst-libav gst-plugins-rs-gtk4 libwebp
-tar xzf FrigateCtrl-Linux-*-aarch64-alpine.tar.gz && cd FrigateCtrl-Linux-*-aarch64-alpine
-sh install.sh
-```
-
-On a standard postmarketOS Phosh install all of these are already there.
 
 ## Features
 
@@ -103,6 +80,40 @@ Everything FrigateCtrl for Android does, on a Linux phone:
   numbers, times and labels)
 - **A hidden easter egg** in Explore
 - **English, Dutch, French and German**, following your phone's language
+
+## Install on your phone (postmarketOS / Alpine, aarch64)
+
+**With apk (recommended).** Add the [Ctrl apk repository](https://github.com/VoidedKN0X/ctrl-apk) to the phone once (three commands, in its README), then:
+
+```sh
+sudo apk add frigatectrl
+```
+
+It installs in `/usr` with everything it needs, and updates with the rest of the system (`sudo apk upgrade`, or GNOME Software's updates).
+
+**Or by hand, from a release:**
+
+Download `FrigateCtrl-Linux-<version>-aarch64-alpine.tar.gz` from the
+[latest release](https://github.com/VoidedKN0X/FrigateCtrl-Linux/releases/latest), then on the phone:
+
+```sh
+sudo apk add gtk4.0 libadwaita gnome-keyring gst-plugins-base gst-plugins-good gst-plugins-bad gst-libav gst-plugins-rs-gtk4 libwebp
+tar xzf FrigateCtrl-Linux-*-aarch64-alpine.tar.gz && cd FrigateCtrl-Linux-*-aarch64-alpine
+sh install.sh
+```
+
+On a standard postmarketOS Phosh install all of these are already there.
+
+## Built by GitHub
+
+**Built by GitHub, not on a personal computer.** Releases are built by [GitHub Actions](.github/workflows/ci.yml)
+from the code in this repository, natively on aarch64 in Alpine edge, after the tests pass; the job that
+builds has no secrets and the job that publishes runs none of the app's code.
+
+**Check a download.** Compare `sha256sum FrigateCtrl-Linux-<version>-aarch64-alpine.tar.gz` with the SHA-256 in
+the release notes, and check where it was built with the [GitHub CLI](https://cli.github.com/):
+`gh attestation verify FrigateCtrl-Linux-<version>-aarch64-alpine.tar.gz -R VoidedKN0X/FrigateCtrl-Linux --signer-workflow VoidedKN0X/ctrl-apk/.github/workflows/app-release.yml`
+(the release workflow is shared by all Ctrl apps and lives in the Ctrl apk repository).
 
 ## Getting started
 
@@ -167,6 +178,10 @@ kept in the phone's keyring. Camera pictures are kept in memory only, never on d
 from Frigate to GStreamer through a small server inside the app on 127.0.0.1 (with a random secret in
 every address), so the login and the pinned certificate apply to video too.
 
+## Security
+
+Found a security problem? Please don't open a public issue: [report it privately](https://github.com/VoidedKN0X/FrigateCtrl-Linux/security/advisories/new). [SECURITY.md](SECURITY.md) says what counts, which versions get fixes and how releases are built and protected.
+
 ## Development
 
 Building from source and testing: [DEVELOPMENT.md](DEVELOPMENT.md).
@@ -230,18 +245,7 @@ Native apps for self-hosted services and everyday tools, all with the same desig
 | WakeCtrl | Keep the screen awake, per app or while charging | [WakeCtrl](https://github.com/VoidedKN0X/WakeCtrl) | – |
 | WrtCtrl | Manage your OpenWrt router | [WrtCtrl](https://github.com/VoidedKN0X/WrtCtrl) | [WrtCtrl-Linux](https://github.com/VoidedKN0X/WrtCtrl-Linux) |
 
-## Built by GitHub
-
-**Built by GitHub, not on a personal computer.** Releases are built by [GitHub Actions](.github/workflows/ci.yml)
-from the code in this repository, natively on aarch64 in Alpine edge, after the tests pass; the job that
-builds has no secrets and the job that publishes runs none of the app's code.
-
-**Check a download.** Compare `sha256sum FrigateCtrl-Linux-<version>-aarch64-alpine.tar.gz` with the SHA-256 in
-the release notes, and check where it was built with the [GitHub CLI](https://cli.github.com/):
-`gh attestation verify FrigateCtrl-Linux-<version>-aarch64-alpine.tar.gz -R VoidedKN0X/FrigateCtrl-Linux --signer-workflow VoidedKN0X/ctrl-apk/.github/workflows/app-release.yml`
-(the release workflow is shared by all Ctrl apps and lives in the Ctrl apk repository).
-
-## Licence
+## License
 
 GPL-3.0-only, like FrigateCtrl. © VKNXWorks. FrigateCtrl is an independent app and isn't made by or
 affiliated with the Frigate project. Some icons are from Google's Material Symbols (Apache-2.0).
