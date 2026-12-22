@@ -4,6 +4,10 @@ What changed in each release of FrigateCtrl for Linux, newest first. Every relea
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.FrigateCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.13 (2026-12-22)
+
+Scrolling through Explore no longer stops for a moment when older objects are added, the zoom and focus buttons have their names in Dutch, French and German, and the note over a camera picture no longer runs under the sound and fullscreen buttons.
+
 ## v1.0.12 (2026-12-22)
 
 Messages about a failed connection or a file that cannot be read or written no longer show the system's own text such as "Connection refused (os error 111)": they say what happened in plain words, in English, Dutch, French and German.
