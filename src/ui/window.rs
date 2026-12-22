@@ -351,7 +351,7 @@ impl Window {
                 Ok(fp) => fp,
                 Err(e) => {
                     let w = this.clone();
-                    util::confirm(t("Couldn't check the certificate"), Some(&crate::i18n::f("FrigateCtrl needs to confirm your server's certificate once, but couldn't reach {a0}: {a1}", &[("a0", &host as &dyn std::fmt::Display), ("a1", &format!("{e:#}") as &dyn std::fmt::Display)])), t("Retry"), false, move || {
+                    util::confirm(t("Couldn't check the certificate"), Some(&crate::i18n::f("FrigateCtrl needs to confirm your server's certificate once, but couldn't reach {a0}: {a1}", &[("a0", &host as &dyn std::fmt::Display), ("a1", &crate::plain::cause(&format!("{e:#}")) as &dyn std::fmt::Display)])), t("Retry"), false, move || {
                         w.0.trust_prompt.set(false);
                         w.trust_prompts();
                     });

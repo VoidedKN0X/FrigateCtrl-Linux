@@ -468,7 +468,7 @@ fn describe(e: &anyhow::Error) -> String {
             c => f("HTTP {a0}", &[("a0", &c as &dyn std::fmt::Display)]),
         };
     }
-    format!("{e:#}")
+    crate::plain::cause(&format!("{e:#}"))
 }
 
 async fn feed(stream: &str, src: Arc<Mutex<Option<gst_app::AppSrc>>>, tx: &async_channel::Sender<Ev>) -> anyhow::Result<()> {

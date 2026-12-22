@@ -447,5 +447,11 @@
 "{a0}% changed": "{a0}% verändert",
 "{a0}: {a1}": "{a0}: {a1}",
 "{a0}× · reset": "{a0}× · zurücksetzen",
-"• {a0}: {a1} → {a2}": "• {a0}: {a1} → {a2}"
+"• {a0}: {a1} → {a2}": "• {a0}: {a1} → {a2}",
+"The connection was interrupted": "Die Verbindung wurde unterbrochen",
+"The server's name wasn't found": "Der Name des Servers wurde nicht gefunden",
+"The file or folder doesn't exist": "Die Datei oder der Ordner existiert nicht",
+"No permission to read or write there": "Keine Berechtigung, dort zu lesen oder zu schreiben",
+"There's no space left": "Es ist kein Speicherplatz mehr frei",
+"The port is already in use": "Der Port wird bereits verwendet"
 }

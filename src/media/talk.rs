@@ -74,7 +74,7 @@ fn friendly(e: &anyhow::Error) -> String {
     if l.contains("backchannel") || l.contains("codecs not matched") || l.contains("sendonly") {
         return t("This camera doesn't accept audio from Frigate (no backchannel)").into();
     }
-    raw
+    crate::plain::cause(&raw)
 }
 
 /// The microphone pipeline, stopped when dropped.

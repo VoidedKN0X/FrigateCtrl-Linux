@@ -317,7 +317,7 @@ fn prompt_cert(s: &Rc<Setup>, base: String, changed: bool, fallback: Option<Stri
                 let tls_problem = api::is_cert_error(&e) || format!("{e:#}").to_lowercase().contains("tls");
                 match fallback {
                     Some(fb) if !tls_problem => http_prompt(&s2, fb, true),
-                    _ => s2.show_error(&f("Couldn't read the server's certificate: {a0}", &[("a0", &format!("{e:#}") as &dyn std::fmt::Display)])),
+                    _ => s2.show_error(&f("Couldn't read the server's certificate: {a0}", &[("a0", &crate::plain::cause(&format!("{e:#}")) as &dyn std::fmt::Display)])),
                 }
             }
         }
@@ -360,7 +360,7 @@ fn attempt(s: &Rc<Setup>, base: String, pin: String, http_ok: bool, fallback: Op
                 } else if let (Some(fb), true) = (fallback, api::is_no_https(&e)) {
                     http_prompt(&s2, fb, true);
                 } else {
-                    s2.show_error(&text);
+                    s2.show_error(&crate::plain::cause(&text));
                 }
             }
         }

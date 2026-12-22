@@ -18,7 +18,7 @@ pub fn err_text(e: &anyhow::Error) -> String {
     if let Some(a) = e.downcast_ref::<crate::api::ApiError>() {
         return a.message.clone();
     }
-    let s = format!("{e:#}");
+    let s = crate::plain::cause(&format!("{e:#}"));
     if s.is_empty() { t("Something went wrong").into() } else { s }
 }
 

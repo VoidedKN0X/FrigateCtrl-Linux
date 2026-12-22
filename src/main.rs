@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! FrigateCtrl for Linux phones: watch and review your Frigate NVR cameras, on GTK4/libadwaita.
 
+mod plain;
 mod api;
 mod data;
 mod i18n;
