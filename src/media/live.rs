@@ -108,6 +108,8 @@ impl Live {
         note.set_valign(gtk::Align::End);
         note.set_margin_start(8);
         note.set_margin_bottom(8);
+        // Clear of the camera page's sound and fullscreen buttons in the other corner.
+        note.set_margin_end(104);
         note.set_visible(false);
         root.add_overlay(&note);
         let live = Live(Rc::new(Inner {

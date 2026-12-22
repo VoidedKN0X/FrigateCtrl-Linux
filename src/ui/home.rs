@@ -140,6 +140,11 @@ pub fn page(win: &Window) -> adw::NavigationPage {
         let cache: std::cell::RefCell<Option<(String, gtk::glib::WeakRef<gtk::ScrolledWindow>)>> = Default::default();
         bar.set_tracker(move || {
             let name = st.visible_child_name()?.to_string();
+            // Explore's long list: blurring the whole page again every half second took longer than
+            // the strip under the bar in every frame.
+            if name == "explore" {
+                return None;
+            }
             let known = cache.borrow().as_ref().filter(|(n, _)| *n == name).and_then(|(_, w)| w.upgrade()).filter(|sw| sw.is_mapped());
             let sw = match known {
                 Some(sw) => sw,

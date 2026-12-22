@@ -37,7 +37,13 @@ struct Ex {
     search: gtk::SearchEntry,
     chips: gtk::Box,
     body: gtk::Box,
+    /// "Show older ones", under the last row.
+    older: RefCell<Option<gtk::Button>>,
 }
+
+/// Rows built at once: at first, and then in every frame until the list is complete.
+const FIRST_ROWS: usize = 12;
+const ROWS_A_FRAME: usize = 2;
 
 pub fn view(win: &Window) -> gtk::Widget {
     let col = util::vbox(10);
@@ -66,6 +72,7 @@ pub fn view(win: &Window) -> gtk::Widget {
         search: search.clone(),
         chips,
         body,
+        older: RefCell::new(None),
     });
     let e2 = ex.clone();
     search.connect_activate(move |s| {
@@ -145,11 +152,15 @@ fn draw_chips(ex: &Rc<Ex>) {
 fn load(ex: &Rc<Ex>, refreshing: bool) {
     let g = ex.epoch.get() + 1;
     ex.epoch.set(g);
+    ex.loading_more.set(false);
     if !refreshing {
         ex.items.replace(None);
     }
-    ex.error.replace(None);
-    draw(ex);
+    let had_error = ex.error.replace(None).is_some();
+    // A refresh leaves the list as it is until the new one is there.
+    if !refreshing || had_error || ex.items.borrow().as_ref().is_none_or(Vec::is_empty) {
+        draw(ex);
+    }
     let fl = ex.filter.borrow().clone();
     let e2 = ex.clone();
     rt::spawn_local(async move {
@@ -181,16 +192,18 @@ fn load_more(ex: &Rc<Ex>) {
     }
     let Some(last) = ex.items.borrow().as_ref().and_then(|l| l.iter().map(|o| o.start).min_by(|a, b| a.total_cmp(b))) else { return };
     ex.loading_more.set(true);
-    draw(ex);
+    if let Some(b) = ex.older.borrow().as_ref() {
+        b.set_label(t("Loading…"));
+    }
     let fl = ex.filter.borrow().clone();
     let g = ex.epoch.get();
     let e2 = ex.clone();
     rt::spawn_local(async move {
         let r = rt::run(async move { frigate::tracked(&fl, Some(last)).await }).await;
-        e2.loading_more.set(false);
         if e2.epoch.get() != g {
             return;
         }
+        let from = e2.items.borrow().as_ref().map(Vec::len).unwrap_or(0);
         match r {
             Ok(page) => {
                 e2.more.set(page.len() >= frigate::EXPLORE_PAGE);
@@ -201,7 +214,7 @@ fn load_more(ex: &Rc<Ex>) {
             }
             Err(_) => e2.more.set(false),
         }
-        draw(&e2);
+        add_rows(&e2, from);
     });
 }
 
@@ -213,6 +226,7 @@ fn draw(ex: &Rc<Ex>) {
     while let Some(c) = ex.body.first_child() {
         ex.body.remove(&c);
     }
+    ex.older.replace(None);
     let items = ex.items.borrow().clone();
     let Some(list) = items else {
         ex.body.append(&util::spinner());
@@ -235,16 +249,52 @@ fn draw(ex: &Rc<Ex>) {
         ex.body.append(&l);
         return;
     }
-    for o in &list {
+    for o in list.iter().take(FIRST_ROWS) {
         ex.body.append(&object_row(ex, o));
     }
     if ex.more.get() {
-        let b = util::button(if ex.loading_more.get() { t("Loading…") } else { t("Show older ones") }, &["big-button"]);
+        let b = util::button(t("Show older ones"), &["big-button"]);
         b.set_margin_top(12);
         let e2 = ex.clone();
         b.connect_clicked(move |_| load_more(&e2));
         ex.body.append(&b);
+        ex.older.replace(Some(b));
     }
+    // (No older page while these rows are still coming.)
+    ex.loading_more.set(true);
+    add_rows(ex, FIRST_ROWS);
+}
+
+/// Adds the rows from `from` on, a few in every frame: a page of 50 at once held a scroll up for
+/// a tenth of a second.
+fn add_rows(ex: &Rc<Ex>, from: usize) {
+    let (g, next, weak) = (ex.epoch.get(), Cell::new(from), Rc::downgrade(ex));
+    ex.body.add_tick_callback(move |body, _| {
+        let Some(ex) = weak.upgrade() else { return gtk::glib::ControlFlow::Break };
+        // Another list took this one's place.
+        if ex.epoch.get() != g {
+            return gtk::glib::ControlFlow::Break;
+        }
+        let some: Vec<frigate::Tracked> = ex.items.borrow().as_ref().map(|l| l.iter().skip(next.get()).take(ROWS_A_FRAME).cloned().collect()).unwrap_or_default();
+        let older = ex.older.borrow().clone();
+        for o in &some {
+            let row = object_row(&ex, o);
+            match &older {
+                Some(b) => row.insert_before(body, Some(b)),
+                None => body.append(&row),
+            }
+        }
+        next.set(next.get() + some.len());
+        if !some.is_empty() {
+            return gtk::glib::ControlFlow::Continue;
+        }
+        ex.loading_more.set(false);
+        if let Some(b) = older {
+            b.set_label(t("Show older ones"));
+            b.set_visible(ex.more.get());
+        }
+        gtk::glib::ControlFlow::Break
+    });
 }
 
 fn object_row(ex: &Rc<Ex>, o: &frigate::Tracked) -> gtk::Widget {
