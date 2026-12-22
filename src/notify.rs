@@ -127,6 +127,21 @@ pub struct Note {
     pub test: bool,
 }
 
+/// The review items that get a notification, of those the server lists as not reviewed: new since
+/// `after` (or still going on and an alert by now), of a kind and camera the settings want, with at
+/// least one label that isn't muted, and not told about before (`seen`).
+fn wanted(items: Vec<frigate::Review>, p: &prefs::Prefs, seen: &BTreeMap<String, i64>, after: f64) -> Vec<frigate::Review> {
+    items
+        .into_iter()
+        // Older ones only when they're still going on and have become an alert since.
+        .filter(|r| r.start >= after || (r.is_alert() && (r.end.is_none() || seen.contains_key(&r.id))))
+        .filter(|r| r.is_alert() || (p.notify_detections && r.severity == "detection"))
+        .filter(|r| !p.muted_cameras.contains(&r.camera))
+        .filter(|r| r.labels.is_empty() || r.labels.iter().any(|l| !p.muted_labels.contains(l)))
+        .filter(|r| !seen.contains_key(&key_of(r)) && !(r.severity == "detection" && seen.contains_key(&format!("{}#a", r.id))))
+        .collect()
+}
+
 /// One check of the server; the notifications to show.
 pub async fn check(hint: Option<String>) -> (Outcome, Vec<Note>) {
     let _guard = RUN.lock().await;
@@ -158,15 +173,7 @@ pub async fn check(hint: Option<String>) -> (Outcome, Vec<Note>) {
             }
         }
     }
-    let mut wanted: Vec<frigate::Review> = items
-        .into_iter()
-        // Older ones only when they're still going on and have become an alert since.
-        .filter(|r| r.start >= after as f64 || (r.is_alert() && (r.end.is_none() || st.seen.contains_key(&r.id))))
-        .filter(|r| r.is_alert() || (p.notify_detections && r.severity == "detection"))
-        .filter(|r| !p.muted_cameras.contains(&r.camera))
-        .filter(|r| r.labels.is_empty() || r.labels.iter().any(|l| !p.muted_labels.contains(l)))
-        .filter(|r| !st.seen.contains_key(&key_of(r)) && !(r.severity == "detection" && st.seen.contains_key(&format!("{}#a", r.id))))
-        .collect();
+    let mut wanted = wanted(items, &p, &st.seen, after as f64);
     wanted.sort_by(|a, b| b.start.total_cmp(&a.start));
     let mut notes = vec![];
     // With the app lock on and FrigateCtrl locked, no camera picture is fetched or shown.
@@ -657,5 +664,85 @@ mod tests {
         assert_eq!(hint_from("abc-1.2").as_deref(), Some("abc-1.2"));
         assert_eq!(hint_from("hello there"), None);
         assert_eq!(hint_from(r#"{"id":"../etc"}"#), None);
+    }
+}
+
+#[cfg(test)]
+mod filter_tests {
+    use super::*;
+
+    fn item(id: &str, camera: &str, severity: &str, labels: &[&str], start: f64, end: Option<f64>) -> frigate::Review {
+        frigate::Review { id: id.into(), camera: camera.into(), start, end, severity: severity.into(), labels: labels.iter().map(|l| l.to_string()).collect(), thumb_path: None, reviewed: false, detections: vec![] }
+    }
+
+    fn ids(v: Vec<frigate::Review>) -> Vec<String> {
+        v.into_iter().map(|r| r.id).collect()
+    }
+
+    #[test]
+    fn kinds_cameras_and_labels() {
+        let list = || {
+            vec![
+                item("a", "door", "alert", &["person"], 1000.0, None),
+                item("b", "door", "detection", &["cat"], 1001.0, Some(1010.0)),
+                item("c", "garden", "alert", &["dog"], 1002.0, None),
+                item("d", "garage", "alert", &["car", "person"], 1003.0, None),
+                item("e", "door", "alert", &[], 1004.0, None),
+                item("f", "door", "significant_motion", &["person"], 1005.0, None),
+            ]
+        };
+        let seen = BTreeMap::new();
+        let mut p = prefs::Prefs::default();
+        // Out of the box: alerts only.
+        assert_eq!(ids(wanted(list(), &p, &seen, 900.0)), ["a", "c", "d", "e"]);
+        // Detections too, when asked; any other kind never.
+        p.notify_detections = true;
+        assert_eq!(ids(wanted(list(), &p, &seen, 900.0)), ["a", "b", "c", "d", "e"]);
+        // A muted camera says nothing.
+        p.muted_cameras.insert("garden".into());
+        assert_eq!(ids(wanted(list(), &p, &seen, 900.0)), ["a", "b", "d", "e"]);
+        // A muted label silences an item only when every label on it is muted; one without labels stays.
+        p.muted_labels.insert("person".into());
+        assert_eq!(ids(wanted(list(), &p, &seen, 900.0)), ["b", "d", "e"]);
+        p.muted_labels.insert("car".into());
+        p.muted_labels.insert("cat".into());
+        assert_eq!(ids(wanted(list(), &p, &seen, 900.0)), ["e"]);
+    }
+
+    #[test]
+    fn told_once_and_again_when_it_becomes_an_alert() {
+        let mut p = prefs::Prefs::default();
+        p.notify_detections = true;
+        let mut seen = BTreeMap::new();
+        let det = item("x", "door", "detection", &["person"], 1000.0, None);
+        assert_eq!(ids(wanted(vec![det.clone()], &p, &seen, 900.0)), ["x"]);
+        seen.insert(key_of(&det), 1000);
+        assert!(wanted(vec![det.clone()], &p, &seen, 900.0).is_empty());
+        // The same item, now an alert: once more, also when it started before this check's window.
+        let alert = item("x", "door", "alert", &["person"], 1000.0, Some(1100.0));
+        assert_eq!(ids(wanted(vec![alert.clone()], &p, &seen, 1050.0)), ["x"]);
+        seen.insert(key_of(&alert), 1000);
+        assert!(wanted(vec![alert], &p, &seen, 1050.0).is_empty());
+        // And never back to a detection notification after the alert was told.
+        assert!(wanted(vec![det], &p, &seen, 900.0).is_empty());
+    }
+
+    #[test]
+    fn older_items() {
+        let p = prefs::Prefs::default();
+        let seen = BTreeMap::new();
+        // Before the window: an alert that is still going on counts, a finished one doesn't.
+        let going = item("g", "door", "alert", &["person"], 500.0, None);
+        let over = item("o", "door", "alert", &["person"], 500.0, Some(600.0));
+        assert_eq!(ids(wanted(vec![going, over], &p, &seen, 900.0)), ["g"]);
+    }
+
+    #[test]
+    fn snoozes_run_out() {
+        let mut p = prefs::Prefs::default();
+        p.snoozed.insert("door".into(), prefs::now_s() + 600);
+        p.snoozed.insert("garden".into(), prefs::now_s() - 1);
+        assert!(p.is_snoozed("door") && !p.is_snoozed("garden") && !p.is_snoozed("garage"));
+        assert_eq!(p.active_snoozes().len(), 1);
     }
 }

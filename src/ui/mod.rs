@@ -13,16 +13,7 @@ pub mod notifications;
 pub mod ratio;
 #[cfg(feature = "testhooks")]
 pub mod frametest;
-/// Test builds: frametest.rs reports the bar's blur; this app has none (as on Android).
-#[cfg(feature = "testhooks")]
-pub mod blurbar {
-    pub fn enabled() -> bool {
-        false
-    }
-    pub fn radius() -> f32 {
-        0.0
-    }
-}
+pub mod blurbar;
 pub mod release;
 pub mod settings;
 pub mod setup;
@@ -38,6 +29,7 @@ pub mod you;
 pub fn debug_page(w: &window::Window, p: &str) {
     match p {
         "you" => w.push(&you::page(w)),
+        "toast" => w.toast("A message that is long enough to wrap over two lines"),
         "settings" => w.push(&settings::page(w)),
         "notifications" => w.push(&notifications::page(w)),
         "setup" => w.show_setup(true),

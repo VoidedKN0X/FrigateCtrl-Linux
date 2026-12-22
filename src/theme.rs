@@ -161,6 +161,8 @@ fn css(dark: bool, black: bool) -> (String, Palette) {
     // The fill accent: FrigateCtrl's pink, or the wallpaper's (Material You's dark primary, tone 80).
     let accent = if from_system { Tonal::from_seed(seed, true).primary } else { SEED };
     let bg = if black && dark { Rgb(0.0, 0.0, 0.0) } else { t.background };
+    // Laid under the page inside the floating bar's blur, as Haze does with the background colour.
+    crate::ui::blurbar::set_backdrop(bg.0, bg.1, bg.2);
     // The fixed parts of the Ctrl palette (CtrlColors.BaseDark / BaseLight, CtrlHeroRing's track).
     let (border, inactive, error, on_error, knob_off, warning) = if dark {
         (t.highest, rgb(0x7A7E87), rgb(0xFB7185), rgb(0x000000), rgb(0x7A7E87), rgb(0xFBBF24))
@@ -274,6 +276,7 @@ fn load_palette() {
 /// Call once at startup with the GResource prefix holding the CSS rules.
 pub fn init(resource_prefix: &str, choice: &str, wallpaper: bool, reduce_transparency: bool) {
     OPTIONS.with(|o| o.set((wallpaper, reduce_transparency)));
+    crate::ui::blurbar::set_enabled(!reduce_transparency);
     let sm = adw::StyleManager::default();
     sm.connect_dark_notify(|_| load_palette());
     // The phone's accent colour changed in its settings.
@@ -305,6 +308,7 @@ pub fn apply(choice: &str) {
 /// "Colour from wallpaper" and "Reduce transparency" (as on Android).
 pub fn set_options(wallpaper: bool, reduce_transparency: bool) {
     OPTIONS.with(|o| o.set((wallpaper, reduce_transparency)));
+    crate::ui::blurbar::set_enabled(!reduce_transparency);
     load_palette();
 }
 

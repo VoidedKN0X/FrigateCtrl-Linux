@@ -57,7 +57,11 @@ pub fn view(win: &Window) -> gtk::Widget {
     draw(&tab);
     // Loads while shown: every 3 s while one is being made, else every 30 s.
     let t2 = tab.clone();
-    scroll.connect_map(move |_| poll(&t2));
+    // Polls only while on screen (not behind another app either).
+    {
+        let t3 = t2.clone();
+        util::on_screen(&scroll, move |on| if on { poll(&t3) } else { t3.epoch.set(t3.epoch.get() + 1) });
+    }
     let t2 = tab.clone();
     scroll.connect_unmap(move |_| t2.epoch.set(t2.epoch.get() + 1));
     let t2 = tab.clone();

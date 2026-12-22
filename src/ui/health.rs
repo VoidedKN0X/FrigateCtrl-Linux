@@ -74,7 +74,11 @@ pub fn view(_win: &Window) -> gtk::Widget {
     let h = Rc::new(Health { stats: RefCell::new(None), storage: RefCell::new(None), error: RefCell::new(None), epoch: Cell::new(0), title, sub, body });
     draw(&h);
     let h2 = h.clone();
-    scroll.connect_map(move |_| poll(&h2));
+    // Polls only while on screen (not behind another app either).
+    {
+        let h3 = h2.clone();
+        util::on_screen(&scroll, move |on| if on { poll(&h3) } else { h3.epoch.set(h3.epoch.get() + 1) });
+    }
     let h2 = h.clone();
     scroll.connect_unmap(move |_| h2.epoch.set(h2.epoch.get() + 1));
     scroll.upcast()

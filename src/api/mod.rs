@@ -438,7 +438,25 @@ pub fn root_cause(e: &dyn std::error::Error) -> String {
         cur = next;
     }
     let s = cur.to_string();
-    if s.is_empty() { e.to_string() } else { s }
+    plain_cause(&if s.is_empty() { e.to_string() } else { s })
+}
+
+/// The system's reason in words for a person: "Network is unreachable (os error 101)" becomes
+/// "No network connection"; any other reason only loses its "(os error N)".
+pub fn plain_cause(s: &str) -> String {
+    let (text, code) = match s.rfind(" (os error ") {
+        Some(i) if s.ends_with(')') => (s[..i].trim(), s[i + 11..s.len() - 1].parse::<i32>().ok()),
+        _ => (s.trim(), None),
+    };
+    match code {
+        // ENETDOWN, ENETUNREACH
+        Some(100 | 101) => t("No network connection").to_string(),
+        // ECONNREFUSED
+        Some(111) => t("The server refused the connection").to_string(),
+        // ETIMEDOUT, EHOSTDOWN, EHOSTUNREACH
+        Some(110 | 112 | 113) => t("The server didn't answer").to_string(),
+        _ => text.to_string(),
+    }
 }
 
 /// True when a failure is about the certificate (untrusted, wrong name, changed), not reaching the server.
@@ -455,4 +473,22 @@ pub fn is_no_https(e: &anyhow::Error) -> bool {
 
 pub fn code_of(e: &anyhow::Error) -> u16 {
     e.downcast_ref::<ApiError>().map(|a| a.code).unwrap_or(0)
+}
+
+#[cfg(test)]
+mod cause_tests {
+    use super::plain_cause;
+
+    #[test]
+    fn system_reasons_in_plain_words() {
+        assert_eq!(plain_cause("Network is unreachable (os error 101)"), "No network connection");
+        assert_eq!(plain_cause("Connection refused (os error 111)"), "The server refused the connection");
+        assert_eq!(plain_cause("No route to host (os error 113)"), "The server didn't answer");
+        assert_eq!(plain_cause("Connection timed out (os error 110)"), "The server didn't answer");
+        // Any other reason keeps its words and loses the number.
+        assert_eq!(plain_cause("Connection reset by peer (os error 104)"), "Connection reset by peer");
+        assert_eq!(plain_cause("certificate has expired"), "certificate has expired");
+        assert_eq!(plain_cause("odd (os error x)"), "odd");
+        assert_eq!(plain_cause(""), "");
+    }
 }

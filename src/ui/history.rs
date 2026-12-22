@@ -1337,3 +1337,65 @@ fn date_dialog(h: &Rc<Hist>) {
     });
     util::present(&d);
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn seg(start: f64, end: f64) -> frigate::Segment {
+        frigate::Segment { start, end, motion: 0, duration: end - start }
+    }
+
+    /// Recordings 100-110 s and 130-150 s, a gap between them, inside the window 100-160.
+    fn window() -> Window_ {
+        Window_ { start: 100, end: 160, clips: build_clips(&[seg(100.0, 110.0), seg(130.0, 150.0)], 100.0, 160.0) }
+    }
+
+    #[test]
+    fn time_to_position_skips_gaps() {
+        let w = window();
+        assert_eq!(w.position_at(100.0), 0);
+        assert_eq!(w.position_at(104.5), 4_500);
+        // In the gap: the start of the next recording.
+        assert_eq!(w.position_at(120.0), 10_000);
+        assert_eq!(w.position_at(130.0), 10_000);
+        assert_eq!(w.position_at(140.0), 20_000);
+        // Before the first recording and after the last one.
+        assert_eq!(w.position_at(50.0), 0);
+        assert_eq!(w.position_at(155.0), 29_999);
+        assert_eq!(Window_ { start: 0, end: 10, clips: vec![] }.position_at(5.0), 0);
+    }
+
+    #[test]
+    fn position_to_time_and_back() {
+        let w = window();
+        assert_eq!(w.time_at(0), 100.0);
+        assert_eq!(w.time_at(9_999), 109.999);
+        // The first millisecond after the gap is the second recording's start.
+        assert_eq!(w.time_at(10_000), 130.0);
+        assert_eq!(w.time_at(29_000), 149.0);
+        // Past the end: the end of the last recording.
+        assert_eq!(w.time_at(40_000), 150.0);
+        assert_eq!(Window_ { start: 0, end: 10, clips: vec![] }.time_at(5), 0.0);
+        for t in [100.0, 103.25, 109.5, 130.0, 141.75, 149.5] {
+            assert!((w.time_at(w.position_at(t)) - t).abs() < 0.002, "{t}");
+        }
+        assert!(w.contains(100.0) && w.contains(120.0) && !w.contains(99.0) && !w.contains(159.5));
+        assert!(!Window_ { start: 100, end: 160, clips: vec![] }.contains(120.0));
+    }
+
+    #[test]
+    fn recordings_are_cut_to_the_window() {
+        // One before the window, one over its start, one inside, one over its end, one after it.
+        let segs = [seg(0.0, 50.0), seg(90.0, 105.0), seg(110.0, 120.0), seg(155.0, 170.0), seg(170.0, 180.0)];
+        let c = build_clips(&segs, 100.0, 160.0);
+        assert_eq!(c.iter().map(|c| (c.start, c.dur_ms)).collect::<Vec<_>>(), vec![(100.0, 5_000), (110.0, 10_000), (155.0, 5_000)]);
+        // The server's own duration counts when it gives one (a recording shorter than its span).
+        let short = frigate::Segment { start: 110.0, end: 120.0, motion: 0, duration: 8.5 };
+        assert_eq!(build_clips(&[short], 100.0, 160.0)[0].dur_ms, 8_500);
+        // No duration, or a broken one: the span.
+        let odd = frigate::Segment { start: 110.0, end: 120.0, motion: 0, duration: f64::NAN };
+        assert_eq!(build_clips(&[odd], 100.0, 160.0)[0].dur_ms, 10_000);
+        assert!(build_clips(&[seg(110.0, 110.0)], 100.0, 160.0).is_empty());
+    }
+}

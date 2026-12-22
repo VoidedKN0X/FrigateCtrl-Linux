@@ -105,6 +105,10 @@ pub fn refreshing(pic: &gtk::Picture, path: String, every_ms: u64, on_texture: O
             if !p.is_mapped() && p.paintable().is_some() {
                 return;
             }
+            // Behind another app or on a locked phone: nobody sees it.
+            if p.paintable().is_some() && p.root().and_downcast::<gtk::Window>().is_some_and(|w| w.is_suspended()) {
+                return;
+            }
             busy.set(true);
             let (weak, busy, path, on_texture) = (weak.clone(), busy.clone(), path.clone(), on_texture.clone());
             rt::spawn_local(async move {
@@ -143,17 +147,13 @@ pub fn refreshing(pic: &gtk::Picture, path: String, every_ms: u64, on_texture: O
                 timer.replace(Some(id));
             }
         };
-        if pic.is_mapped() {
-            start();
-        }
+        // On screen: mapped and FrigateCtrl not behind another app (crate::ui::util::on_screen).
         let f = fetch.clone();
-        pic.connect_map(move |_| {
-            f();
-            start();
-        });
-        pic.connect_unmap(move |_| {
-            let id = timer.borrow_mut().take();
-            if let Some(id) = id {
+        crate::ui::util::on_screen(pic, move |on| {
+            if on {
+                f();
+                start();
+            } else if let Some(id) = timer.borrow_mut().take() {
                 id.remove();
             }
         });

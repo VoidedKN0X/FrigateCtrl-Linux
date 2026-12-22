@@ -676,3 +676,52 @@ pub fn keep_alive<T: 'static>(w: &impl IsA<gtk::Widget>, value: T) {
         cell.borrow_mut().take();
     });
 }
+
+/// Calls `f(true)` when `w` comes on screen and `f(false)` when it leaves it. "On screen" is mapped
+/// and the window not suspended: on a phone a window behind another app or on a locked phone stays
+/// mapped, so refresh timers that only look at "mapped" keep running there for nobody.
+pub fn on_screen(w: &impl IsA<gtk::Widget>, f: impl Fn(bool) + 'static) {
+    let w = w.upcast_ref::<gtk::Widget>();
+    let f = Rc::new(f);
+    let state = Rc::new(std::cell::Cell::new(false));
+    let update: Rc<dyn Fn(&gtk::Widget)> = {
+        let (f, state) = (f.clone(), state.clone());
+        Rc::new(move |w: &gtk::Widget| {
+            let on = w.is_mapped() && !w.root().and_downcast::<gtk::Window>().is_some_and(|x| x.is_suspended());
+            if state.replace(on) != on {
+                f(on);
+            }
+        })
+    };
+    // The window is known once the widget is in it: listen for its suspension from the first map on.
+    let hooked = Rc::new(std::cell::Cell::new(false));
+    let mapped: Rc<dyn Fn(&gtk::Widget)> = {
+        let u = update.clone();
+        Rc::new(move |w: &gtk::Widget| {
+            if !hooked.replace(true) {
+                if let Some(win) = w.root().and_downcast::<gtk::Window>() {
+                    let (u, weak) = (u.clone(), w.downgrade());
+                    let id = win.connect_suspended_notify(move |_| {
+                        if let Some(w) = weak.upgrade() {
+                            u(&w);
+                        }
+                    });
+                    let (ww, id) = (win.downgrade(), std::cell::RefCell::new(Some(id)));
+                    w.connect_destroy(move |_| {
+                        if let (Some(win), Some(id)) = (ww.upgrade(), id.take()) {
+                            win.disconnect(id);
+                        }
+                    });
+                }
+            }
+            u(w);
+        })
+    };
+    let m = mapped.clone();
+    w.connect_map(move |w| m(w));
+    let u = update.clone();
+    w.connect_unmap(move |w| u(w));
+    if w.is_mapped() {
+        mapped(w);
+    }
+}

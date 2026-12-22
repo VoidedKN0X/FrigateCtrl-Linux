@@ -169,3 +169,5 @@ row.error, row.error label.title { color: var(--destructive-color); }
 headerbar.tab-header { padding: 10px 14px 4px 10px; min-height: 52px; background: var(--window-bg-color); box-shadow: none; }
 /* Toasts over the floating tab bar's height while the tabs show. */
 toastoverlay.above-bar > toast { margin-bottom: 68px; }
+/* What the floating bar blurs is drawn on the page background, like Haze's backgroundColor. */
+.ctrl-blur-source { background-color: var(--window-bg-color); }
