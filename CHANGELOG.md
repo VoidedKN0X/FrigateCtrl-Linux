@@ -4,6 +4,10 @@ What changed in each release of FrigateCtrl for Linux, newest first. Every relea
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.FrigateCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.10 (2026-12-22)
+
+The tab bar now blurs what is behind it, so camera pictures and text no longer show sharp through it. FrigateCtrl stops refreshing camera pictures while it is behind another app or the phone is locked. Connection problems are explained in plain words in every language. Tapping the tab you are on scrolls back to the top; messages at the bottom wrap instead of being cut off.
+
 ## v1.0.9 (2026-12-18)
 
 The app lock is harder to get around: it stays on when its settings file is removed, the wait after wrong PINs survives a restart, the app locks when the phone's screen locks. Messages appear above the tab bar. Recordings play with their sound again after you watched a live view without sound.

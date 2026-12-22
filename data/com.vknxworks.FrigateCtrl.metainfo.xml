@@ -57,6 +57,12 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.10" date="2026-12-22">
+      <description>
+        <p>The tab bar now blurs what is behind it, so camera pictures and text no longer show sharp through it. FrigateCtrl stops refreshing camera pictures while it is behind another app or the phone is locked. Connection problems are explained in plain words in every language. Tapping the tab you are on scrolls back to the top; messages at the bottom wrap instead of being cut off.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/FrigateCtrl-Linux/releases/tag/v1.0.10</url>
+    </release>
     <release version="1.0.9" date="2026-12-18">
       <description>
         <p>The app lock is harder to get around: it stays on when its settings file is removed, the wait after wrong PINs survives a restart, the app locks when the phone's screen locks. Messages appear above the tab bar. Recordings play with their sound again after you watched a live view without sound.</p>
