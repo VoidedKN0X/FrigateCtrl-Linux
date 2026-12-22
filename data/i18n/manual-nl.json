@@ -42,5 +42,9 @@
 "Run in the background": "Op de achtergrond draaien",
 "Keeps FrigateCtrl running after you close it, and starts it when you log in": "Houdt FrigateCtrl actief nadat je het sluit en start het wanneer je inlogt",
 "Off: FrigateCtrl stops when you close it and doesn't start when you log in, so alerts are only notified while it's open.": "Uit: FrigateCtrl stopt wanneer je het sluit en start niet wanneer je inlogt, dus meldingen komen alleen terwijl het open is.",
-"The server's answer couldn't be read": "Het antwoord van de server kon niet gelezen worden"
+"The server's answer couldn't be read": "Het antwoord van de server kon niet gelezen worden",
+"Zoom in": "Inzoomen",
+"Zoom out": "Uitzoomen",
+"Focus near": "Dichtbij scherpstellen",
+"Focus far": "Veraf scherpstellen"
 }
