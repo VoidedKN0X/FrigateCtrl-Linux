@@ -200,18 +200,41 @@ pub fn page(win: &Window) -> adw::NavigationPage {
     }
     adw::NavigationPage::builder().title("FrigateCtrl").tag("home").child(&overlay).build()
 }
+/// The first list on screen that scrolls up and down in `w`.
+fn vertical_scroller(w: &gtk::Widget) -> Option<gtk::ScrolledWindow> {
+    if let Some(sw) = w.downcast_ref::<gtk::ScrolledWindow>() {
+        if sw.is_mapped() && sw.vscrollbar_policy() != gtk::PolicyType::Never {
+            return Some(sw.clone());
+        }
+    }
+    let mut c = w.first_child();
+    while let Some(ch) = c {
+        if ch.is_mapped() {
+            if let Some(sw) = vertical_scroller(&ch) {
+                return Some(sw);
+            }
+        }
+        c = ch.next_sibling();
+    }
+    None
+}
 
 /// Scrolls the tab's main list back to its top (a tap on the tab that is already open): the first
 /// scrolled list on screen under `page` that isn't at its top. Animated over a quarter of a second;
 /// at once when animations are off or the way is long. At the top already: nothing happens.
+///
+/// A tab with no scrolled list under it at all says so in the log: either it is one fixed page, or the
+/// handler was given a stack that doesn't hold the tabs' pages and does nothing (MapsCtrl 1.0.11).
 fn to_top(page: &gtk::Widget) {
     use adw::prelude::*;
+    let mut lists = 0;
     let mut queue = std::collections::VecDeque::from([page.clone()]);
     while let Some(w) = queue.pop_front() {
         if !w.is_mapped() {
             continue;
         }
         if let Some(sc) = w.downcast_ref::<gtk::ScrolledWindow>() {
+            lists += 1;
             let adj = sc.vadjustment();
             let from = adj.value();
             if from > adj.lower() {
@@ -232,23 +255,7 @@ fn to_top(page: &gtk::Widget) {
             queue.push_back(x);
         }
     }
-}
-
-/// The first list on screen that scrolls up and down in `w`.
-fn vertical_scroller(w: &gtk::Widget) -> Option<gtk::ScrolledWindow> {
-    if let Some(sw) = w.downcast_ref::<gtk::ScrolledWindow>() {
-        if sw.is_mapped() && sw.vscrollbar_policy() != gtk::PolicyType::Never {
-            return Some(sw.clone());
-        }
+    if lists == 0 {
+        gtk::glib::g_warning!("tab-to-top", "no scrolled list under the open tab: nothing to scroll");
     }
-    let mut c = w.first_child();
-    while let Some(ch) = c {
-        if ch.is_mapped() {
-            if let Some(sw) = vertical_scroller(&ch) {
-                return Some(sw);
-            }
-        }
-        c = ch.next_sibling();
-    }
-    None
 }

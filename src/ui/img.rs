@@ -61,12 +61,14 @@ pub async fn texture(path: String, cache: bool) -> Option<gdk::Texture> {
     // At most a few pictures at a time: a server with hundreds of cameras must not open hundreds of
     // connections at once (that ran out of file descriptors).
     static GATE: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(6);
-    let bytes = rt::run(async move {
+    // Fetched AND decoded away from the window's thread: six cameras' new pictures decoded there
+    // one after the other were one frame of 158 ms in the middle of a scroll.
+    let tex = rt::run(async move {
         let _turn = GATE.acquire().await.ok()?;
-        crate::api::api().bytes(&p).await
+        let bytes = crate::api::api().bytes(&p).await?;
+        tokio::task::spawn_blocking(move || crate::media::webp::texture(&bytes)).await.ok().flatten()
     })
     .await?;
-    let tex = crate::media::webp::texture(&bytes)?;
     if cache {
         remember(&path, &tex);
     }
