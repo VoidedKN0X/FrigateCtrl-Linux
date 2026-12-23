@@ -57,6 +57,12 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.15" date="2026-12-23">
+      <description>
+        <p>New: Faces. See who Frigate knows, say who a face is, add, rename or delete people. Explore can be narrowed to a recognised name or number plate.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/FrigateCtrl-Linux/releases/tag/v1.0.15</url>
+    </release>
     <release version="1.0.14" date="2026-12-23">
       <description>
         <p>Notifications, History and the PIN screen fit with large text. "Forgot PIN?" forgets your server first and takes the app lock off last; if it is interrupted, FrigateCtrl finishes it at the next start.</p>
