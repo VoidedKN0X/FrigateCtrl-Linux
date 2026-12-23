@@ -4,6 +4,10 @@ What changed in each release of FrigateCtrl for Linux, newest first. Every relea
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.FrigateCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.14 (2026-12-23)
+
+Notifications, History and the PIN screen fit with large text. "Forgot PIN?" forgets your server first and takes the app lock off last; if it is interrupted, FrigateCtrl finishes it at the next start.
+
 ## v1.0.13 (2026-12-22)
 
 Scrolling through Explore no longer stops for a moment when older objects are added, the zoom and focus buttons have their names in Dutch, French and German, and the note over a camera picture no longer runs under the sound and fullscreen buttons.

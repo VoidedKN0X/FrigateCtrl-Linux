@@ -57,6 +57,12 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.14" date="2026-12-23">
+      <description>
+        <p>Notifications, History and the PIN screen fit with large text. "Forgot PIN?" forgets your server first and takes the app lock off last; if it is interrupted, FrigateCtrl finishes it at the next start.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/FrigateCtrl-Linux/releases/tag/v1.0.14</url>
+    </release>
     <release version="1.0.13" date="2026-12-22">
       <description>
         <p>Scrolling through Explore no longer stops for a moment when older objects are added, the zoom and focus buttons have their names in Dutch, French and German, and the note over a camera picture no longer runs under the sound and fullscreen buttons.</p>
