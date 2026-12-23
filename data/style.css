@@ -148,6 +148,7 @@ headerbar.ctrl-backbar .ctrl-square { margin-left: 8px; }
 .event-row.swiping { background: var(--accent-bg-color); color: var(--accent-fg-color); }
 .event-thumb, .object-thumb { border-radius: 12px; background: var(--ctrl-raised); }
 .object-thumb { border: none; border-radius: 16px; }
+.face-tile { padding: 0; border-radius: 16px; }
 .list-row { padding: 10px 0; border-top: 1px solid var(--ctrl-divider); }
 .hit-row { border-radius: 22px; padding: 12px 14px; background: var(--card-bg-color); }
 .ctrl-progress trough { min-height: 3px; border-radius: 3px; background: var(--ctrl-track); }

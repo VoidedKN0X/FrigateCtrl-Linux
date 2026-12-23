@@ -192,7 +192,7 @@ pub fn page(win: &Window) -> adw::NavigationPage {
     // FRIGATECTRL_TEST_SOAK=<secs> (test builds): every few seconds the next tab or screen, for long runs.
     #[cfg(feature = "testhooks")]
     {
-        let steps = ["cameras", "explore", "exports", "health", "you", "settings", "notifications", "camera:front_door", "history:front_door", "wall:", "birdseye", "motion:driveway", "camera:garden"]
+        let steps = ["cameras", "explore", "faces", "exports", "health", "you", "settings", "notifications", "camera:front_door", "history:front_door", "wall:", "birdseye", "motion:driveway", "camera:garden"]
             .into_iter()
             .map(|t| {
                 let w = win.clone();

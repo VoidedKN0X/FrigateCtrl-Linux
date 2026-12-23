@@ -4,6 +4,7 @@
 //! redirect to anywhere else, and plain http is only used after the person confirmed it. A 401 logs
 //! in again with the saved username and password, like Android's interceptor.
 
+pub mod faces;
 pub mod frigate;
 pub mod json;
 pub mod proxy;

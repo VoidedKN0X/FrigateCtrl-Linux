@@ -37,6 +37,9 @@ Everything FrigateCtrl for Android does, on a Linux phone:
   7 or 30 days, all time), with older ones page by page, searched by description when your server
   has semantic search on, and its snapshot, sub label, confidence, zones and description, with the
   way into History at that moment
+- **Faces and number plates**: filter Explore by a recognised name or plate, and with face recognition on
+  your server a **Faces** page: the people it knows with their pictures, rename or delete them, and say who
+  is on the faces it saw lately
 - **Two-way talk** on cameras with a speaker: the microphone goes to the camera through go2rtc's
   WebRTC backchannel (Opus or G.711, whichever the camera takes), directly or through the STUN and
   TURN (UDP) servers in your go2rtc config

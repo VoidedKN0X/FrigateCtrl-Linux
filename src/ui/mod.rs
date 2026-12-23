@@ -3,6 +3,7 @@ pub mod camera;
 pub mod cameras;
 pub mod explore;
 pub mod exports;
+pub mod faces;
 pub mod health;
 pub mod history;
 pub mod home;

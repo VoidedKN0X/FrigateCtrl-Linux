@@ -379,7 +379,7 @@ impl Window {
 
     // ---------- opening things ----------
 
-    /// "camera:<name>", "review:<camera>:<time>", "wall:<group>", "birdseye", "exports", "explore", "health".
+    /// "camera:<name>", "review:<camera>:<time>", "wall:<group>", "birdseye", "exports", "explore", "faces", "health".
     pub fn open_route(&self, route: &str) {
         if !self.0.ready.get() || crate::ui::lock::is_locked() {
             self.0.pending_route.replace(Some(route.to_string()));
@@ -394,6 +394,8 @@ impl Window {
             self.0.nav.pop_to_tag("home");
             self.push(&crate::ui::camera::page(self, cam));
             self.push(&crate::ui::history::page(self, cam, at));
+        } else if route == "faces" {
+            self.push(&crate::ui::faces::page(self));
         } else if route == "birdseye" {
             self.push(&crate::ui::wall::page(self, true, None));
         } else if let Some(g) = route.strip_prefix("wall:") {

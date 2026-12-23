@@ -29,6 +29,11 @@ struct Ex {
     filter: RefCell<frigate::ExploreFilter>,
     cameras: RefCell<Vec<String>>,
     labels: RefCell<Vec<String>>,
+    /// The recognised names and number plates the server knows, each a filter when there are any.
+    names: RefCell<Vec<String>>,
+    plates: RefCell<Vec<String>>,
+    /// The way to the face library, on a server that recognises faces.
+    faces: gtk::Box,
     items: RefCell<Option<Vec<frigate::Tracked>>>,
     error: RefCell<Option<String>>,
     more: Cell<bool>,
@@ -44,12 +49,21 @@ struct Ex {
 /// Rows built at once: at first, and then in every frame until the list is complete.
 const FIRST_ROWS: usize = 12;
 const ROWS_A_FRAME: usize = 2;
+/// A server with hundreds of names or plates still gets a row you can scroll through.
+const MAX_FILTER_CHIPS: usize = 60;
 
 pub fn view(win: &Window) -> gtk::Widget {
     let col = util::vbox(10);
     util::margins(&col, 0, 20, 104);
     let (title, _) = tab_title(t("Tracked objects"), t("Explore"));
     col.append(&title);
+    let faces = util::vbox(0);
+    faces.set_visible(false);
+    let g = util::group(None);
+    let w = win.clone();
+    g.add(&util::nav_row(Some("frigate-face-symbolic"), t("Faces"), Some(t("The people Frigate recognises")), move || w.open_route("faces")));
+    faces.append(&g);
+    col.append(&faces);
     let search = gtk::SearchEntry::new();
     search.set_placeholder_text(Some(t("Describe what you are looking for")));
     search.set_visible(false);
@@ -64,6 +78,9 @@ pub fn view(win: &Window) -> gtk::Widget {
         filter: RefCell::new(frigate::ExploreFilter { hours: 24, ..Default::default() }),
         cameras: RefCell::new(vec![]),
         labels: RefCell::new(vec![]),
+        names: RefCell::new(vec![]),
+        plates: RefCell::new(vec![]),
+        faces,
         items: RefCell::new(None),
         error: RefCell::new(None),
         more: Cell::new(false),
@@ -88,13 +105,17 @@ pub fn view(win: &Window) -> gtk::Widget {
     draw_chips(&ex);
     let e2 = ex.clone();
     rt::spawn_local(async move {
-        let (cams, labels) = rt::run(async {
+        let (cams, labels, names, plates) = rt::run(async {
             let cams = frigate::cameras().await.map(|l| l.into_iter().filter(|c| c.enabled).map(|c| c.name).collect::<Vec<_>>()).unwrap_or_default();
-            (cams, frigate::labels().await)
+            let (labels, names, plates) = tokio::join!(frigate::labels(), frigate::sub_labels(), frigate::plates());
+            (cams, labels, names, plates)
         })
         .await;
         e2.cameras.replace(cams);
         e2.labels.replace(labels);
+        e2.names.replace(names);
+        e2.plates.replace(plates);
+        e2.faces.set_visible(frigate::face_recognition());
         e2.search.set_visible(frigate::semantic_search());
         draw_chips(&e2);
     });
@@ -146,6 +167,17 @@ fn draw_chips(ex: &Rc<Ex>) {
         let mut o = vec![(None, t("All objects").to_string())];
         o.extend(labels.iter().map(|l| (Some(l.clone()), pretty_label(l))));
         ex.chips.append(&chip_line(ex, o, fl.label.clone(), |f, v| f.label = v));
+    }
+    let known = |all: &'static str, list: &[String]| {
+        let mut o = vec![(None, all.to_string())];
+        o.extend(list.iter().take(MAX_FILTER_CHIPS).map(|n| (Some(n.clone()), n.clone())));
+        o
+    };
+    if !ex.names.borrow().is_empty() {
+        ex.chips.append(&chip_line(ex, known(t("Everyone"), &ex.names.borrow()), fl.name.clone(), |f, v| f.name = v));
+    }
+    if !ex.plates.borrow().is_empty() {
+        ex.chips.append(&chip_line(ex, known(t("All plates"), &ex.plates.borrow()), fl.plate.clone(), |f, v| f.plate = v));
     }
 }
 
@@ -309,7 +341,7 @@ fn object_row(ex: &Rc<Ex>, o: &frigate::Tracked) -> gtk::Widget {
     col.set_hexpand(true);
     col.set_valign(gtk::Align::Center);
     let mut name = pretty_label(&o.label);
-    if let Some(s) = &o.sub_label {
+    for s in o.known_as() {
         name = format!("{name} · {s}");
     }
     col.append(&util::line(&name, &["heading"]));
@@ -345,7 +377,7 @@ fn detail(name: &str, value: &str) -> gtk::Box {
 fn object_sheet(ex: &Rc<Ex>, o: &frigate::Tracked) {
     let d = adw::Dialog::new();
     let mut name = pretty_label(&o.label);
-    if let Some(s) = &o.sub_label {
+    for s in o.known_as() {
         name = format!("{name} · {s}");
     }
     d.set_title(&name);

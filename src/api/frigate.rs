@@ -159,6 +159,16 @@ pub struct Tracked {
     pub zones: Vec<String>,
     pub has_snapshot: bool,
     pub description: Option<String>,
+    /// The number plate Frigate read on this object (0.16 and newer).
+    pub plate: Option<String>,
+}
+
+impl Tracked {
+    /// Who or which one it is: the recognised name and the number plate, as far as Frigate knows them.
+    pub fn known_as(&self) -> Vec<&str> {
+        let plate = self.plate.as_deref().filter(|p| Some(*p) != self.sub_label.as_deref());
+        self.sub_label.as_deref().into_iter().chain(plate).collect()
+    }
 }
 
 #[derive(Clone, Debug, Default)]
@@ -168,6 +178,10 @@ pub struct ExploreFilter {
     /// 0 = any time.
     pub hours: i64,
     pub query: String,
+    /// Only objects recognised as this person or thing (Frigate's sub label).
+    pub name: Option<String>,
+    /// Only objects with this number plate.
+    pub plate: Option<String>,
 }
 
 pub const EXPLORE_PAGE: usize = 50;
@@ -251,6 +265,7 @@ struct ConfigInfo {
     ice: Vec<Value>,
     birdseye: bool,
     semantic: bool,
+    faces: bool,
 }
 
 static INFO: RwLock<Option<ConfigInfo>> = RwLock::new(None);
@@ -264,6 +279,10 @@ pub fn birdseye_live() -> bool {
 }
 pub fn semantic_search() -> bool {
     INFO.read().unwrap().as_ref().map(|i| i.semantic).unwrap_or(false)
+}
+/// The server recognises faces, so its face library can be shown.
+pub fn face_recognition() -> bool {
+    INFO.read().unwrap().as_ref().is_some_and(|i| i.faces)
 }
 /// go2rtc's WebRTC ICE servers (for talk); none when go2rtc lists none.
 pub fn ice_servers() -> Vec<Value> {
@@ -287,7 +306,8 @@ pub async fn cameras() -> Result<Vec<Camera>> {
     let ice = root.o("go2rtc").o("webrtc").a("ice_servers").to_vec();
     let birdseye = root.o("birdseye").b("enabled") && root.o("birdseye").b("restream");
     let semantic = root.o("semantic_search").b("enabled");
-    *INFO.write().unwrap() = Some(ConfigInfo { groups, ice, birdseye, semantic });
+    let faces = root.o("face_recognition").b("enabled");
+    *INFO.write().unwrap() = Some(ConfigInfo { groups, ice, birdseye, semantic, faces });
     let mut list = vec![];
     if let Some(cams) = root.o("cameras").as_object() {
         for (name, c) in cams {
@@ -425,6 +445,26 @@ pub async fn labels() -> Vec<String> {
     let Ok(v) = api().get_json("/api/labels").await else { return vec![] };
     let mut l = strings(&v);
     l.sort();
+    l.dedup();
+    l
+}
+
+/// The names Frigate has recognised objects as (faces, and what other integrations set); empty when
+/// none or unknown.
+pub async fn sub_labels() -> Vec<String> {
+    known("/api/sub_labels").await
+}
+
+/// The number plates Frigate has read; empty when none or when the server doesn't read plates.
+pub async fn plates() -> Vec<String> {
+    known("/api/recognized_license_plates").await
+}
+
+/// Without the values that have a comma: the server splits a filter on commas, so they can't be asked for.
+async fn known(path: &str) -> Vec<String> {
+    let Ok(v) = api().get_json(path).await else { return vec![] };
+    let mut l: Vec<String> = strings(&v).into_iter().filter(|s| s.chars().count() <= 64 && !s.contains(',')).collect();
+    l.sort_by_key(|s| s.to_lowercase());
     l.dedup();
     l
 }
@@ -617,6 +657,12 @@ fn explore_common(f: &ExploreFilter, before: Option<f64>) -> String {
     if let Some(b) = before {
         s.push_str(&format!("&before={b:.3}"));
     }
+    if let Some(n) = &f.name {
+        s.push_str(&format!("&sub_labels={}", enc(n)));
+    }
+    if let Some(p) = &f.plate {
+        s.push_str(&format!("&recognized_license_plate={}", enc(p)));
+    }
     s.push_str(&format!("&limit={EXPLORE_PAGE}"));
     s
 }
@@ -626,12 +672,17 @@ fn parse_tracked(o: &Value) -> Option<Tracked> {
     let camera = o.s("camera")?;
     let data = o.o("data");
     let score = data.d("top_score").or_else(|| o.d("top_score")).or_else(|| data.d("score")).filter(|s| s.is_finite());
-    let sub = match o.get("sub_label") {
-        Some(Value::Array(a)) => a.first().and_then(|x| x.as_str()).map(str::to_string),
-        Some(Value::String(s)) => Some(s.clone()),
-        _ => None,
-    }
-    .filter(|s| !s.trim().is_empty());
+    // A recognised face or plate comes as "name" or as ["name", score].
+    let known = |v: Option<&Value>| {
+        match v {
+            Some(Value::Array(a)) => a.first().and_then(|x| x.as_str()).map(str::to_string),
+            Some(Value::String(s)) => Some(s.clone()),
+            _ => None,
+        }
+        .filter(|s| !s.trim().is_empty())
+    };
+    let sub = known(o.get("sub_label"));
+    let plate = known(data.get("recognized_license_plate")).map(|p| p.chars().take(32).collect());
     Some(Tracked {
         id,
         camera,
@@ -643,6 +694,7 @@ fn parse_tracked(o: &Value) -> Option<Tracked> {
         zones: strings(o.get("zones").unwrap_or(&Value::Null)),
         has_snapshot: o.b("has_snapshot"),
         description: data.s("description"),
+        plate,
     })
 }
 
@@ -697,4 +749,27 @@ pub async fn motion_search_status(camera: &str, job: &str) -> Option<MotionStatu
 
 pub async fn cancel_motion_search(camera: &str, job: &str) {
     let _ = api().call(Method::POST, &format!("/api/{}/search/motion/{}/cancel", enc(camera), enc(job)), None).await;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn explore_asks_for_a_person_or_a_plate() {
+        let plain = explore_common(&ExploreFilter::default(), None);
+        assert!(!plain.contains("sub_labels") && !plain.contains("recognized_license_plate"));
+        let f = ExploreFilter { name: Some("mr smith".into()), plate: Some("1-ABC-123".into()), ..Default::default() };
+        let q = explore_common(&f, Some(5.0));
+        assert!(q.contains("&sub_labels=mr%20smith&recognized_license_plate=1-ABC-123&limit=50"), "{q}");
+    }
+
+    #[test]
+    fn names_and_plates_of_an_object() {
+        let o = |sub: Value, plate: Value| parse_tracked(&json!({ "id": "1.5-abc", "camera": "driveway", "label": "car", "sub_label": sub, "data": { "recognized_license_plate": plate } })).unwrap();
+        assert_eq!(o(json!(["Alice", 0.9]), json!(["1ABC234", 0.8])).known_as(), ["Alice", "1ABC234"]);
+        assert_eq!(o(json!("1ABC234"), json!("1ABC234")).known_as(), ["1ABC234"]);
+        assert!(o(Value::Null, json!(" ")).known_as().is_empty());
+    }
 }
