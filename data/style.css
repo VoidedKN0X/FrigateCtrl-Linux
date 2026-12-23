@@ -131,8 +131,9 @@ headerbar.ctrl-backbar .ctrl-square { margin-left: 8px; }
 /* History. */
 .timeline-frame { border-radius: 16px; border: 1px solid var(--ctrl-border); background: var(--window-bg-color); }
 .timeline-frame > border { border: none; }
-.time-big { font-family: monospace; font-size: 22.5pt; font-weight: 600; letter-spacing: -0.02em; }
-.time-tenth { font-family: monospace; font-size: 13.5pt; color: var(--ctrl-muted); margin-bottom: 3px; }
+/* In px: big enough at every text size, and the zoom next to it keeps its room. */
+.time-big { font-family: monospace; font-size: 30px; font-weight: 600; letter-spacing: -0.02em; }
+.time-tenth { font-family: monospace; font-size: 18px; color: var(--ctrl-muted); margin-bottom: 3px; }
 .zoom-box { border-radius: 14px; background: var(--ctrl-raised); border: none; }
 .zoom-box button { min-width: 36px; min-height: 36px; }
 .step-button { min-height: 40px; padding: 0 7px; border-radius: 14px; background: var(--ctrl-raised); font-family: monospace; font-size: 9.75pt; font-weight: 500; }

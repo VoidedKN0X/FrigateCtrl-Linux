@@ -18,7 +18,7 @@
 "Alert notifications": "Notifications d'alerte",
 "Alerts": "Alertes",
 "Alerts and detections": "Alertes et détections",
-"Alerts only": "Alertes uniquement",
+"Alerts only": "Alertes seules",
 "Alerts still arrive, without sound or vibration": "Les alertes arrivent quand même, sans son ni vibration",
 "Alerts while locked": "Alertes en mode verrouillé",
 "Alerts · last 24 h": "Alertes · dernières 24 h",
@@ -44,7 +44,7 @@
 "Back": "Retour",
 "Back to live": "Retour au direct",
 "Back up and restore": "Sauvegarder et restaurer",
-"Background check": "Vérification en arrière-plan",
+"Background check": "Vérification",
 "Being made": "En cours de création",
 "Being made · {a0} %": "En création · {a0} %",
 "Birdseye": "Birdseye",
@@ -122,8 +122,8 @@
 "Enter your current PIN": "Saisissez votre code PIN actuel",
 "Events": "Événements",
 "Every hour": "Toutes les heures",
-"Every {a0} hours": "Toutes les {a0} heures",
-"Every {a0} min": "Toutes les {a0} min",
+"Every {a0} hours": "{a0} h",
+"Every {a0} min": "{a0} min",
 "Exit fullscreen": "Quitter le plein écran",
 "Explore": "Explorer",
 "Export": "Exporter",
@@ -457,5 +457,6 @@
 "Zoom in": "Zoom avant",
 "Zoom out": "Zoom arrière",
 "Focus near": "Mise au point proche",
-"Focus far": "Mise au point lointaine"
+"Focus far": "Mise au point lointaine",
+"Couldn't delete everything, so the app lock stays on. Try again.": "Impossible de tout supprimer : le verrouillage reste donc activé. Réessayez."
 }

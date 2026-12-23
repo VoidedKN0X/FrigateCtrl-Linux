@@ -247,7 +247,10 @@ fn draw(h: &Rc<Health>) {
                 }
             }
         }
-        h.body.append(&c);
+        // Only with a value under its title: right after a start Frigate has none yet.
+        if c.first_child() != c.last_child() {
+            h.body.append(&c);
+        }
     }
     // Detectors.
     if let Some(dets) = s.o("detectors").as_object().filter(|d| !d.is_empty()) {

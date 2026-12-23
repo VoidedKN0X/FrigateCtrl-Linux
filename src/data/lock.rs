@@ -297,6 +297,7 @@ pub async fn unlock_with_pin(pin: &str) -> PinResult {
         save_mark(&f).await;
     }
     *KEY.lock().unwrap() = Some(key);
+    crate::data::reset::cancel();
     PinResult::Ok
 }
 
@@ -458,6 +459,11 @@ pub async fn fingerprint_available() -> bool {
 /// its password prompt). Some(true) confirmed, Some(false) refused or cancelled, None when the
 /// phone has no polkit to ask with.
 pub async fn confirm_owner() -> Option<bool> {
+    // Test builds: CTRL_TEST_PHONE_PASSWORD=ok|no answers instead of the prompt (as in guard.rs).
+    #[cfg(feature = "testhooks")]
+    if let Ok(v) = std::env::var("CTRL_TEST_PHONE_PASSWORD") {
+        return Some(v == "ok");
+    }
     use gtk::gio;
     use gtk::glib::Variant;
     use gtk::prelude::ToVariant;

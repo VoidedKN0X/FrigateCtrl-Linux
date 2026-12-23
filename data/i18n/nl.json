@@ -122,8 +122,8 @@
 "Enter your current PIN": "Geef je huidige pincode in",
 "Events": "Gebeurtenissen",
 "Every hour": "Elk uur",
-"Every {a0} hours": "Om de {a0} uur",
-"Every {a0} min": "Om de {a0} min",
+"Every {a0} hours": "{a0} uur",
+"Every {a0} min": "{a0} min",
 "Exit fullscreen": "Volledig scherm sluiten",
 "Explore": "Verkennen",
 "Export": "Exporteren",
@@ -457,5 +457,6 @@
 "Zoom in": "Inzoomen",
 "Zoom out": "Uitzoomen",
 "Focus near": "Dichtbij scherpstellen",
-"Focus far": "Veraf scherpstellen"
+"Focus far": "Veraf scherpstellen",
+"Couldn't delete everything, so the app lock stays on. Try again.": "Kon niet alles verwijderen, dus de app-vergrendeling blijft aan. Probeer het opnieuw."
 }

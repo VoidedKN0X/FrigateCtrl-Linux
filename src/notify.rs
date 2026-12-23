@@ -54,6 +54,11 @@ fn write_state(s: &State) {
     prefs::write_json(&state_path(), s);
 }
 
+/// Which alerts were already shown goes too ("Forgot PIN?").
+pub fn forget_seen() {
+    let _ = std::fs::remove_file(state_path());
+}
+
 fn new_secret() -> String {
     use ring::rand::SecureRandom;
     let mut b = [0u8; 24];

@@ -187,6 +187,8 @@ impl Pad {
         root.set_valign(gtk::Align::Center);
         root.set_halign(gtk::Align::Center);
         root.set_margin_top(24);
+        root.set_margin_start(20);
+        root.set_margin_end(20);
         root.set_margin_bottom(24);
         let brand = gtk::Label::new(Some("VKNXWORKS · CTRL"));
         brand.add_css_class("lock-brand");
@@ -197,6 +199,8 @@ impl Pad {
         root.append(&icon);
         let title_l = gtk::Label::new(Some(title));
         title_l.add_css_class("title-1");
+        title_l.set_wrap(true);
+        title_l.set_justify(gtk::Justification::Center);
         root.append(&title_l);
         let message = gtk::Label::new(None);
         message.set_wrap(true);
@@ -486,11 +490,18 @@ fn lock_screen(win: &Window) -> gtk::Widget {
     wrapper
 }
 
-/// "Forgot PIN?" confirmed: the lock goes off and FrigateCtrl logs out.
+/// "Forgot PIN?" confirmed: written down first, then FrigateCtrl logs out, then the lock goes off.
+/// Cut off halfway, it is finished at the next start.
 fn reset(win: &Window) {
     let w = win.clone();
     rt::spawn_local(async move {
-        rt::run(lock::disable()).await;
+        if crate::data::reset::begin() {
+            crate::ui::window::forget_server_data();
+        }
+        if !rt::run(crate::data::reset::run()).await {
+            w.toast(t("Couldn't delete everything, so the app lock stays on. Try again."));
+            return;
+        }
         LOCKED.with(|l| l.set(false));
         hide_layer(&w);
         w.log_out();

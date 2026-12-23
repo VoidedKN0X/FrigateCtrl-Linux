@@ -174,12 +174,13 @@ pub fn acknowledge_http() {
 }
 
 /// Log out: the server, the login and everything kept from it go.
-pub async fn forget() {
+pub async fn forget() -> bool {
     keyring::delete("password").await;
     keyring::delete("token").await;
     let _ = std::fs::remove_file(path());
     SEALED.store(false, Ordering::SeqCst);
     api::api().clear();
+    !path().exists()
 }
 
 /// The display name for a camera or label from the server: "front_door" → "Front door".

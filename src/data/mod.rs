@@ -5,5 +5,6 @@ pub mod guard;
 pub mod keyring;
 pub mod lock;
 pub mod prefs;
+pub mod reset;
 pub mod session;
 pub mod socket;
