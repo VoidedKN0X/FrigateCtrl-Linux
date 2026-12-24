@@ -4,6 +4,10 @@ What changed in each release of FrigateCtrl for Linux, newest first. Every relea
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.FrigateCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.16 (2026-12-24)
+
+When the phone's keyring doesn't answer, FrigateCtrl no longer shows you as signed out: it says so, keeps your saved login and goes on by itself when the keyring answers. A PIN that couldn't be checked is no longer called wrong and doesn't count. The Exports tab does far less work while an export is being made, and pull down to refresh also works on short lists.
+
 ## v1.0.15 (2026-12-23)
 
 New: Faces. See who Frigate knows, say who a face is, add, rename or delete people. Explore can be narrowed to a recognised name or number plate.
