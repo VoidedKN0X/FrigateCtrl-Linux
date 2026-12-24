@@ -210,7 +210,9 @@ pub fn page(win: &Window) -> adw::NavigationPage {
         g.add(&util::switch_row(Some("system-lock-screen-symbolic"), t("Alerts while locked"), Some(t("The background check can sign in while FrigateCtrl is locked")), p.alerts_while_locked, move |on| {
             let w = w.clone();
             rt::spawn_local(async move {
-                rt::run(session::set_alerts_while_locked(on)).await;
+                if !rt::run(session::set_alerts_while_locked(on)).await {
+                    util::toast(t("This phone's keyring didn't answer, so nothing was changed. Try again."));
+                }
                 rebuild(&w);
             });
         }));

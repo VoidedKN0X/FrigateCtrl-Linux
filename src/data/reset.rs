@@ -63,7 +63,9 @@ pub async fn run() -> bool {
     crate::notify::forget_seen();
     let _ = tokio::task::spawn_blocking(|| crate::data::clips::cleanup(true)).await;
     test_kill("erased");
-    lock::disable().await;
+    if !lock::disable().await {
+        return false;
+    }
     test_kill("unlocked");
     cancel();
     true

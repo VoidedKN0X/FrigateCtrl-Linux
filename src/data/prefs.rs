@@ -155,10 +155,22 @@ pub fn camera_name_ok(c: &str) -> bool {
     !c.is_empty() && c.len() <= 64 && c.chars().all(|ch| ch.is_ascii_alphanumeric() || ch == '_' || ch == '-')
 }
 
+/// Unit tests keep their files in a folder of their own.
+#[cfg(test)]
+pub fn config_dir() -> PathBuf {
+    std::env::temp_dir().join(format!("frigatectrl-test-{}", std::process::id()))
+}
+#[cfg(test)]
+pub fn data_dir() -> PathBuf {
+    config_dir()
+}
+
+#[cfg(not(test))]
 pub fn config_dir() -> PathBuf {
     gtk::glib::user_config_dir().join("frigatectrl")
 }
 
+#[cfg(not(test))]
 pub fn data_dir() -> PathBuf {
     gtk::glib::user_data_dir().join("frigatectrl")
 }

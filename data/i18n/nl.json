@@ -1,4 +1,9 @@
 {
+"What this phone kept to check your PIN with is gone, so no PIN can be checked. Your PIN isn't wrong. \"Forgot PIN?\" starts over.": "Wat deze telefoon bewaarde om je pincode mee te controleren is weg, dus geen enkele pincode kan nog worden gecontroleerd. Je pincode is niet fout. Met \"Pincode vergeten?\" begin je opnieuw.",
+"This phone's keyring isn't answering, so your saved login can't be read. It's still there; FrigateCtrl keeps trying.": "De sleutelbos van deze telefoon antwoordt niet, dus je bewaarde aanmelding kan niet worden gelezen. Ze is er nog; FrigateCtrl blijft het proberen.",
+"This phone's keyring didn't answer, so nothing was changed. Try again.": "De sleutelbos van deze telefoon antwoordde niet, dus er is niets gewijzigd. Probeer het opnieuw.",
+"This phone's keyring isn't answering, so your saved password can't be read. Try again, or type it.": "De sleutelbos van deze telefoon antwoordt niet, dus je bewaarde wachtwoord kan niet worden gelezen. Probeer het opnieuw of typ het.",
+"You're logged in, but this phone's keyring isn't answering. FrigateCtrl keeps trying to save your login.": "Je bent aangemeld, maar de sleutelbos van deze telefoon antwoordt niet. FrigateCtrl blijft proberen je aanmelding te bewaren.",
 " · ": " · ",
 "\"Allow self-signed certificate\" used to accept any certificate. FrigateCtrl now pins your server's certificate instead, so confirm it once.": "\"Zelfondertekend certificaat toestaan\" aanvaardde vroeger elk certificaat. FrigateCtrl zet nu het certificaat van je server vast, dus bevestig het één keer.",
 "24 hours": "24 uur",

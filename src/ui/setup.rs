@@ -85,7 +85,8 @@ struct Setup {
     go: gtk::Button,
     busy: Cell<bool>,
     saved: session::Server,
-    saved_password: std::cell::RefCell<String>,
+    /// None: the keyring didn't answer (yet).
+    saved_password: std::cell::RefCell<Option<String>>,
 }
 
 impl Setup {
@@ -110,7 +111,12 @@ impl Setup {
         if !typed.is_empty() || !self.editing {
             return typed;
         }
-        if Self::same_origin(&self.saved.base_url, base) && self.user.text().trim() == self.saved.username { self.saved_password.borrow().clone() } else { String::new() }
+        if Self::same_origin(&self.saved.base_url, base) && self.user.text().trim() == self.saved.username { self.saved_password.borrow().clone().unwrap_or_default() } else { String::new() }
+    }
+
+    /// The saved password would be used for `base`, but the keyring didn't say what it is.
+    fn password_unread(&self, base: &str) -> bool {
+        self.editing && self.pass.text().is_empty() && self.saved_password.borrow().is_none() && !self.saved.username.is_empty() && Self::same_origin(&self.saved.base_url, base) && self.user.text().trim() == self.saved.username
     }
 
     /// A pin the person already confirmed for this same server.
@@ -217,7 +223,7 @@ pub fn page(win: &Window, editing: bool) -> adw::NavigationPage {
         rt::spawn_local(async move {
             let p = rt::run(session::saved_password()).await;
             s2.pass.set_placeholder_text(None);
-            keep.set_visible(!p.is_empty());
+            keep.set_visible(p.as_ref().is_some_and(|p| !p.is_empty()));
             s2.saved_password.replace(p);
         });
     }
@@ -326,6 +332,24 @@ fn prompt_cert(s: &Rc<Setup>, base: String, changed: bool, fallback: Option<Stri
 
 /// Logs in to `base` (with a confirmed `pin` or normal checks, `http_ok` after the warning).
 fn attempt(s: &Rc<Setup>, base: String, pin: String, http_ok: bool, fallback: Option<String>) {
+    if s.password_unread(&base) {
+        // Asked once more; nothing is sent (or saved) with an empty password in its place.
+        s.set_busy(true);
+        let s2 = s.clone();
+        rt::spawn_local(async move {
+            crate::data::guard::ask_again();
+            let p = rt::run(session::saved_password()).await;
+            s2.set_busy(false);
+            let known = p.is_some();
+            s2.saved_password.replace(p);
+            if known {
+                attempt(&s2, base, pin, http_ok, fallback);
+            } else {
+                s2.show_error(t("This phone's keyring isn't answering, so your saved password can't be read. Try again, or type it."));
+            }
+        });
+        return;
+    }
     s.set_busy(true);
     let user = s.user.text().trim().to_string();
     let password = s.password_for(&base);
@@ -339,6 +363,10 @@ fn attempt(s: &Rc<Setup>, base: String, pin: String, http_ok: bool, fallback: Op
                 let (b, u, p, pn) = (base.clone(), user.clone(), password.clone(), pin.clone());
                 rt::run(async move { session::save_login(&b, &u, &p, &token, &pn, insecure).await }).await;
                 s2.set_busy(false);
+                if session::unsaved() {
+                    s2.win.keep_loading();
+                    util::toast(t("You're logged in, but this phone's keyring isn't answering. FrigateCtrl keeps trying to save your login."));
+                }
                 if s2.editing {
                     s2.win.pop();
                 }

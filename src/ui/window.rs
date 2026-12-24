@@ -30,6 +30,8 @@ struct Inner {
     /// A route waiting for the app to be set up and unlocked.
     pending_route: RefCell<Option<String>>,
     trust_prompt: Cell<bool>,
+    /// [Window::keep_loading] is at it.
+    loading: Cell<bool>,
     refreshers: RefCell<Vec<std::rc::Weak<dyn Fn()>>>,
     /// Keeping the screen on while watching (Android's keepScreenOn).
     inhibit: Cell<u32>,
@@ -74,6 +76,11 @@ impl Window {
                     crate::ui::lock::left_app();
                 } else {
                     crate::ui::lock::returned(&me);
+                    // Back in the app: a keyring that is locked may ask for its password again.
+                    if session::silent() || session::unsaved() {
+                        crate::data::guard::ask_again();
+                        me.keep_loading();
+                    }
                 }
             }
         });
@@ -101,6 +108,7 @@ impl Window {
             layers,
             tabs: RefCell::new(None),
             ready: Cell::new(false),
+            loading: Cell::new(false),
             pending_route: RefCell::new(None),
             trust_prompt: Cell::new(false),
             refreshers: RefCell::new(vec![]),
@@ -235,7 +243,11 @@ impl Window {
         crate::notify::on_checked(move || this.refresh_all());
         let this = self.clone();
         rt::spawn_local(async move {
-            rt::run(session::load()).await;
+            // A keyring that takes long doesn't hold up the app: what needs the login follows it.
+            let first = rt::rt().spawn(session::load());
+            if !matches!(rt::run(tokio::time::timeout(std::time::Duration::from_secs(2), first)).await, Ok(Ok(true))) {
+                this.keep_loading();
+            }
             if session::configured() {
                 crate::notify::schedule();
                 crate::notify::check_now(None);
@@ -258,6 +270,27 @@ impl Window {
                 crate::ui::lock::show(&this);
             } else {
                 this.after_unlock();
+            }
+        });
+    }
+
+    /// Asks a keyring that didn't answer again and again, ever less often (up to once a minute),
+    /// until the saved login is known (or a new one saved); then everything open loads again.
+    pub fn keep_loading(&self) {
+        if self.0.loading.replace(true) {
+            return;
+        }
+        let this = self.clone();
+        rt::spawn_local(async move {
+            let mut wait = 5;
+            while !rt::run(session::load()).await {
+                glib::timeout_future_seconds(wait).await;
+                wait = (wait * 2).min(60);
+            }
+            this.0.loading.set(false);
+            if session::configured() && !crate::ui::lock::is_locked() {
+                this.refresh_all();
+                crate::notify::check_now(None);
             }
         });
     }
@@ -304,8 +337,8 @@ impl Window {
         self.show_setup(false);
         rt::spawn_local(async move {
             rt::run(async {
-                session::forget().await;
-                lock::disable().await;
+                let _ = session::forget().await;
+                let _ = lock::disable().await;
             })
             .await;
             forget_server_data();

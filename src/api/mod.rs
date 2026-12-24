@@ -53,6 +53,14 @@ struct State {
     client: Option<(String, reqwest::Client)>,
 }
 
+/// Why the server wants a login: a session that ended, or a saved login that can't be read now.
+fn rejected() -> String {
+    if crate::data::session::silent() {
+        return t("This phone's keyring isn't answering, so your saved login can't be read. It's still there; FrigateCtrl keeps trying.").into();
+    }
+    t("Session expired — log in again").into()
+}
+
 pub struct Api {
     st: RwLock<State>,
     /// The server's certificate no longer matches the trusted one: the UI offers to trust it again.
@@ -112,6 +120,12 @@ impl Api {
     pub fn base(&self) -> String {
         self.st.read().unwrap().base.clone()
     }
+    /// The password and the token in use.
+    pub fn login(&self) -> (String, String) {
+        let s = self.st.read().unwrap();
+        (s.password.clone(), s.token.clone())
+    }
+
     pub fn token(&self) -> String {
         self.st.read().unwrap().token.clone()
     }
@@ -316,7 +330,7 @@ impl Api {
         let resp = self.send(Method::GET, &self.url(path), None, &[]).await?;
         let code = resp.status().as_u16();
         if code == 401 {
-            return Err(ApiError { code, message: t("Session expired — log in again").into() }.into());
+            return Err(ApiError { code, message: rejected() }.into());
         }
         let text = resp.text().await.unwrap_or_default();
         if !(200..300).contains(&code) {
@@ -342,7 +356,7 @@ impl Api {
         let code = resp.status().as_u16();
         let text = resp.text().await.unwrap_or_default();
         if code == 401 {
-            return Err(ApiError { code, message: t("Session expired — log in again").into() }.into());
+            return Err(ApiError { code, message: rejected() }.into());
         }
         if !(200..300).contains(&code) {
             return Err(ApiError { code, message: server_message(code, &text) }.into());

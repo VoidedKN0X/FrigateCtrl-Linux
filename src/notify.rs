@@ -158,6 +158,14 @@ pub async fn check(hint: Option<String>) -> (Outcome, Vec<Note>) {
     if session::login_sealed_away() {
         return (Outcome::Locked, vec![]);
     }
+    // The keyring didn't answer before: asked again, and this check waits for the next one if it
+    // still doesn't.
+    if session::silent() && !session::load().await {
+        return (Outcome::Failed, vec![]);
+    }
+    if session::login_sealed_away() {
+        return (Outcome::Locked, vec![]);
+    }
     let now = prefs::now_s();
     let mut st = read_state();
     let after = if st.last_check <= 0 { now - OVERLAP } else { (st.last_check - OVERLAP).max(now - MAX_LOOKBACK) };

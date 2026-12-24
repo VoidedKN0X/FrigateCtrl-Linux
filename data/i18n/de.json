@@ -1,4 +1,9 @@
 {
+"What this phone kept to check your PIN with is gone, so no PIN can be checked. Your PIN isn't wrong. \"Forgot PIN?\" starts over.": "Was dieses Telefon zum Prüfen deiner PIN aufbewahrt hat, ist weg, daher kann keine PIN mehr geprüft werden. Deine PIN ist nicht falsch. Mit „PIN vergessen?“ fängst du neu an.",
+"This phone's keyring isn't answering, so your saved login can't be read. It's still there; FrigateCtrl keeps trying.": "Der Schlüsselbund dieses Telefons antwortet nicht, daher kann deine gespeicherte Anmeldung nicht gelesen werden. Sie ist noch da; FrigateCtrl versucht es weiter.",
+"This phone's keyring didn't answer, so nothing was changed. Try again.": "Der Schlüsselbund dieses Telefons hat nicht geantwortet, daher wurde nichts geändert. Versuche es erneut.",
+"This phone's keyring isn't answering, so your saved password can't be read. Try again, or type it.": "Der Schlüsselbund dieses Telefons antwortet nicht, daher kann dein gespeichertes Passwort nicht gelesen werden. Versuche es erneut oder gib es ein.",
+"You're logged in, but this phone's keyring isn't answering. FrigateCtrl keeps trying to save your login.": "Du bist angemeldet, aber der Schlüsselbund dieses Telefons antwortet nicht. FrigateCtrl versucht weiter, deine Anmeldung zu speichern.",
 " · ": " · ",
 "\"Allow self-signed certificate\" used to accept any certificate. FrigateCtrl now pins your server's certificate instead, so confirm it once.": "\"Selbstsigniertes Zertifikat erlauben\" hat früher jedes Zertifikat akzeptiert. FrigateCtrl legt jetzt stattdessen das Zertifikat deines Servers fest, bestätige es also einmal.",
 "24 hours": "24 Stunden",

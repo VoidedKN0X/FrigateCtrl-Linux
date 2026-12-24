@@ -103,8 +103,9 @@ fn aes_decrypt(key: &[u8], data: &[u8]) -> Option<Vec<u8>> {
     Some(out.to_vec())
 }
 
-/// The secret mixed into every PIN check, made once and kept in the keyring. None when the keyring
-/// can't be read (or a new one couldn't be stored): a new one then would make the PIN useless.
+/// The secret mixed into every PIN check, for a new PIN: made once and kept in the keyring. None
+/// when the keyring can't be read (or a new one couldn't be stored): a new one then would make the
+/// PIN useless.
 async fn pepper() -> Option<Vec<u8>> {
     match keyring::read("lock-pepper").await {
         Ok(Some(p)) if p.len() == 32 => return Some(p),
@@ -112,7 +113,7 @@ async fn pepper() -> Option<Vec<u8>> {
         _ => return None,
     }
     let p = random(32);
-    if !keyring::set("lock-pepper", "FrigateCtrl app lock", &p).await {
+    if !keyring::set_new("lock-pepper", "FrigateCtrl app lock", &p).await {
         return None;
     }
     // Only used once it's safely in the keyring.
@@ -140,6 +141,9 @@ pub fn enabled() -> bool {
 /// Writes the keyring's copy of the lock state (that a lock is set, the wrong-PIN count and wait).
 /// Blocking (a keyring call): only from a worker thread.
 fn save_mark_blocking(failed: u32, wait_s: f64) {
+    if cfg!(test) {
+        return;
+    }
     if guard::mark_save(crate::app_id(), &guard::Mark { on: true, failed, wait_ms: (wait_s.max(0.0) * 1000.0) as i64 }) {
         MARKED.store(true, std::sync::atomic::Ordering::SeqCst);
     }
@@ -261,6 +265,9 @@ pub enum PinResult {
     LockedOut,
     /// The keyring can't be read: not counted as a try.
     Unavailable,
+    /// The keyring answered and no longer has the key that goes with the PIN, or lock.json was
+    /// deleted (see [reconcile]): no PIN can open the lock any more. Not counted either.
+    KeyGone,
 }
 
 /// Checks `pin` (slow on purpose). Every try is counted before it's checked, so ending the app
@@ -269,12 +276,17 @@ pub async fn unlock_with_pin(pin: &str) -> PinResult {
     if lockout_remaining() > 0.0 {
         return PinResult::LockedOut;
     }
-    let Some(pepper) = pepper().await else { return PinResult::Unavailable };
     let mut f = read();
+    let (Some(salt), Some(wrapped)) = (unb64(&f.pin_salt), unb64(&f.pin_wrapped).filter(|w| !w.is_empty())) else { return PinResult::KeyGone };
+    // (Never made here: a new one can't open anything.)
+    let pepper = match keyring::read("lock-pepper").await {
+        Ok(Some(p)) => p,
+        Ok(None) => return PinResult::KeyGone,
+        Err(()) => return PinResult::Unavailable,
+    };
     f.failed += 1;
     let fails = f.failed;
     write(&f);
-    let (Some(salt), Some(wrapped)) = (unb64(&f.pin_salt), unb64(&f.pin_wrapped)) else { return PinResult::Wrong };
     let kek = derive(pin, &salt, pepper).await;
     let Some(key) = aes_decrypt(&kek, &wrapped) else {
         if fails >= MAX_TRIES {
@@ -332,9 +344,14 @@ pub async fn unlock_with_bio() -> bool {
     if !bio_enabled() || pin_required() || lockout_remaining() > 0.0 {
         return false;
     }
-    let Some(key) = keyring::get("lock-bio").await else {
-        disable_bio().await;
-        return false;
+    let key = match keyring::read("lock-bio").await {
+        Ok(Some(k)) => k,
+        Ok(None) => {
+            disable_bio().await;
+            return false;
+        }
+        // No answer: the fingerprint stays on, the PIN is asked this time.
+        Err(()) => return false,
     };
     if key.len() != 32 {
         return false;
@@ -353,14 +370,26 @@ pub fn close() {
     }
 }
 
-/// Turns the lock off and forgets every key. Decrypt what's needed with [open] first.
-pub async fn disable() {
+/// Turns the lock off and forgets every key. Decrypt what's needed with [open] first. False: the
+/// keyring didn't answer and the lock is still on (without its files it would come back at the next
+/// start, with no PIN that opens it).
+pub async fn disable() -> bool {
+    if !clear_mark().await {
+        return false;
+    }
     close();
     keyring::delete("lock-bio").await;
     keyring::delete("lock-pepper").await;
     let _ = std::fs::remove_file(path());
-    let _ = tokio::task::spawn_blocking(|| guard::mark_clear(crate::app_id())).await;
     MARKED.store(false, std::sync::atomic::Ordering::SeqCst);
+    true
+}
+
+async fn clear_mark() -> bool {
+    if cfg!(test) {
+        return super::keyring::delete("lock-mark").await;
+    }
+    tokio::task::spawn_blocking(|| guard::mark_clear(crate::app_id())).await.unwrap_or(false)
 }
 
 pub fn is_sealed(v: &str) -> bool {
