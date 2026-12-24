@@ -55,10 +55,15 @@ struct State {
 
 /// Why the server wants a login: a session that ended, or a saved login that can't be read now.
 fn rejected() -> String {
-    if crate::data::session::silent() {
-        return t("This phone's keyring isn't answering, so your saved login can't be read. It's still there; FrigateCtrl keeps trying.").into();
+    if let Some(why) = unread() {
+        return why;
     }
     t("Session expired — log in again").into()
+}
+
+/// While the keyring doesn't answer: that, never "not signed in".
+fn unread() -> Option<String> {
+    crate::data::session::silent().then(|| t("This phone's keyring isn't answering, so your saved login can't be read. It's still there; FrigateCtrl keeps trying.").into())
 }
 
 pub struct Api {
@@ -230,7 +235,7 @@ impl Api {
     pub fn check_url(&self, url: &str) -> Result<()> {
         let s = self.st.read().unwrap();
         if s.base.is_empty() {
-            return Err(anyhow!(t("Not signed in")));
+            return Err(anyhow!(unread().unwrap_or_else(|| t("Not signed in").into())));
         }
         if origin(url) != origin(&s.base) {
             return Err(anyhow!(f("Blocked an unencrypted (http) connection to {a0}", &[("a0", &host_of(url) as &dyn std::fmt::Display)])));
