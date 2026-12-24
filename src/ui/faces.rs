@@ -55,7 +55,7 @@ pub fn page(win: &Window) -> adw::NavigationPage {
         name_dialog(&s2, t("Add a person"), "", move |name| change(&s3, async move { faces::create(&name).await }, || {}));
     });
     let s2 = s.clone();
-    util::on_pull(&scroll, move || load(&s2));
+    crate::ui::pull::on_pull(&scroll, move || load(&s2));
     let s2 = s.clone();
     util::on_near_end(&scroll, move || {
         let all = s2.lib.borrow().as_ref().map_or(0, |l| l.attempts.len());
@@ -249,7 +249,7 @@ fn open_person(s: &Rc<Faces>, name: &str) {
     tv.set_content(Some(&scroll));
     let page = adw::NavigationPage::builder().title(name).tag("face").child(&tv).build();
     let s2 = s.clone();
-    util::on_pull(&scroll, move || load(&s2));
+    crate::ui::pull::on_pull(&scroll, move || load(&s2));
     let s2 = s.clone();
     rename.connect_clicked(move |_| {
         let Some(old) = s2.person.borrow().as_ref().map(|p| p.name.clone()) else { return };

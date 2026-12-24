@@ -121,7 +121,7 @@ pub fn view(win: &Window) -> gtk::Widget {
     });
     load(&ex, false);
     let e2 = ex.clone();
-    util::on_pull(&scroll, move || load(&e2, true));
+    crate::ui::pull::on_pull(&scroll, move || load(&e2, true));
     let e2 = ex.clone();
     util::on_near_end(&scroll, move || load_more(&e2));
     scroll.upcast()

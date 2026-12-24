@@ -2,7 +2,13 @@
 Type=Application
 Name=FrigateCtrl
 GenericName=Camera viewer
+GenericName[nl]=Cameraweergave
+GenericName[fr]=Visionneuse de caméras
+GenericName[de]=Kamera-Betrachter
 Comment=Watch and review your Frigate NVR cameras
+Comment[nl]=Bekijk de camera's van je Frigate-NVR, live en achteraf
+Comment[fr]=Regardez les caméras de votre NVR Frigate, en direct ou après coup
+Comment[de]=Sieh dir die Kameras deines Frigate-NVR an, live und im Rückblick
 Exec=frigatectrl
 Icon=com.vknxworks.FrigateCtrl
 Terminal=false

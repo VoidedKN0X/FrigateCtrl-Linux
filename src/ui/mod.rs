@@ -11,6 +11,7 @@ pub mod img;
 pub mod lock;
 pub mod motion;
 pub mod notifications;
+pub mod pull;
 pub mod ratio;
 #[cfg(feature = "testhooks")]
 pub mod frametest;

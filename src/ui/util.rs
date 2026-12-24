@@ -327,18 +327,6 @@ pub fn on_near_end(s: &gtk::ScrolledWindow, f: impl Fn() + 'static) {
     });
 }
 
-/// Pull down at the top to refresh (the scroll overshoots the top edge).
-pub fn on_pull(s: &gtk::ScrolledWindow, f: impl Fn() + 'static) {
-    let last = Rc::new(Cell::new(0i64));
-    s.connect_edge_overshot(move |_, pos| {
-        let now = glib::monotonic_time();
-        if pos == gtk::PositionType::Top && now - last.get() > 1_500_000 {
-            last.set(now);
-            f();
-        }
-    });
-}
-
 /// A titled group of rows, as in the settings of every Ctrl app (SettingsKit.Group): the mono
 /// upper-case label above, the rows in a 28 px block of the card tone.
 pub fn group(title: Option<&str>) -> adw::PreferencesGroup {

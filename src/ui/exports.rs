@@ -65,7 +65,7 @@ pub fn view(win: &Window) -> gtk::Widget {
     let t2 = tab.clone();
     scroll.connect_unmap(move |_| t2.epoch.set(t2.epoch.get() + 1));
     let t2 = tab.clone();
-    util::on_pull(&scroll, move || poll(&t2));
+    crate::ui::pull::on_pull(&scroll, move || poll(&t2));
     scroll.upcast()
 }
 

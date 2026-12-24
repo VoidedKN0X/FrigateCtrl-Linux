@@ -5,20 +5,50 @@
   <project_license>GPL-3.0-only</project_license>
   <name>FrigateCtrl</name>
   <summary>Watch and review your Frigate NVR cameras</summary>
+  <summary xml:lang="nl">Bekijk de camera's van je Frigate-NVR, live en achteraf</summary>
+  <summary xml:lang="fr">Regardez les caméras de votre NVR Frigate, en direct ou après coup</summary>
+  <summary xml:lang="de">Sieh dir die Kameras deines Frigate-NVR an, live und im Rückblick</summary>
   <developer id="com.vknxworks">
     <name>VKNXWorks</name>
   </developer>
   <description>
     <p>FrigateCtrl lets you watch and review your Frigate NVR cameras from your phone. It is the Linux version of FrigateCtrl for Android, talking to Frigate's HTTP API, with video through GStreamer.</p>
+    <p xml:lang="nl">Met FrigateCtrl bekijk je de camera's van je Frigate-NVR vanaf je telefoon, live en achteraf. Het is de Linux-versie van FrigateCtrl voor Android en gebruikt de HTTP-API van Frigate, met video via GStreamer.</p>
+    <p xml:lang="fr">FrigateCtrl vous permet de regarder les caméras de votre NVR Frigate depuis votre téléphone, en direct ou après coup. C'est la version Linux de FrigateCtrl pour Android ; elle utilise l'API HTTP de Frigate, avec la vidéo par GStreamer.</p>
+    <p xml:lang="de">Mit FrigateCtrl siehst du dir die Kameras deines Frigate-NVR auf dem Telefon an, live und im Rückblick. Es ist die Linux-Version von FrigateCtrl für Android und nutzt die HTTP-API von Frigate, mit Video über GStreamer.</p>
     <p>Written natively in Rust with GTK 4 and libadwaita for postmarketOS and other Linux phones with Phosh: no Android runtime, no emulation, no web view.</p>
+    <p xml:lang="nl">Rechtstreeks in Rust geschreven met GTK 4 en libadwaita, voor postmarketOS en andere Linux-telefoons met Phosh: geen Android-runtime, geen emulatie, geen webweergave.</p>
+    <p xml:lang="fr">Écrit nativement en Rust avec GTK 4 et libadwaita pour postmarketOS et les autres téléphones Linux avec Phosh : ni environnement Android, ni émulation, ni vue web.</p>
+    <p xml:lang="de">Nativ in Rust mit GTK 4 und libadwaita geschrieben, für postmarketOS und andere Linux-Telefone mit Phosh: keine Android-Laufzeit, keine Emulation, keine Webansicht.</p>
     <ul>
       <li>Camera grid, live view and a live wall</li>
+      <li xml:lang="nl">Cameraraster, livebeeld en een livewand</li>
+      <li xml:lang="fr">Grille de caméras, vue en direct et mur en direct</li>
+      <li xml:lang="de">Kameraraster, Live-Ansicht und eine Live-Wand</li>
       <li>Explore, history and the events list</li>
+      <li xml:lang="nl">Verkennen, geschiedenis en de lijst met gebeurtenissen</li>
+      <li xml:lang="fr">Explorer, historique et liste des événements</li>
+      <li xml:lang="de">Erkunden, Verlauf und die Ereignisliste</li>
       <li>Two-way talk and PTZ controls</li>
+      <li xml:lang="nl">Terugpraten en PTZ-bediening</li>
+      <li xml:lang="fr">Communication bidirectionnelle et commandes PTZ</li>
+      <li xml:lang="de">Gegensprechen und PTZ-Steuerung</li>
       <li>Camera switches and system health</li>
+      <li xml:lang="nl">Cameraschakelaars en systeemstatus</li>
+      <li xml:lang="fr">Interrupteurs des caméras et état du système</li>
+      <li xml:lang="de">Kameraschalter und Systemzustand</li>
       <li>Save or share clips and server exports</li>
+      <li xml:lang="nl">Clips en exports van de server bewaren of delen</li>
+      <li xml:lang="fr">Enregistrement ou partage des clips et des exports du serveur</li>
+      <li xml:lang="de">Clips und Server-Exporte speichern oder teilen</li>
       <li>Alert notifications with buttons and filters</li>
+      <li xml:lang="nl">Meldingen met knoppen en filters</li>
+      <li xml:lang="fr">Notifications d'alerte avec boutons et filtres</li>
+      <li xml:lang="de">Alarm-Benachrichtigungen mit Tasten und Filtern</li>
       <li>App lock, self-signed certificates and settings backup</li>
+      <li xml:lang="nl">App-vergrendeling, zelfondertekende certificaten en back-up van de instellingen</li>
+      <li xml:lang="fr">Verrouillage de l'app, certificats auto-signés et sauvegarde des réglages</li>
+      <li xml:lang="de">App-Sperre, selbst signierte Zertifikate und Sicherung der Einstellungen</li>
     </ul>
   </description>
   <launchable type="desktop-id">com.vknxworks.FrigateCtrl.desktop</launchable>
