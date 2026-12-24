@@ -4,6 +4,14 @@ What changed in each release of FrigateCtrl for Linux, newest first. Every relea
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.FrigateCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.18 (2026-12-24)
+
+the app lock now covers everything of FrigateCtrl, open dialogs included. After unlocking, what was open is still there.
+Fixed: opening a menu no longer counts as leaving the app, so it doesn't lock FrigateCtrl.
+Fixed: FrigateCtrl tries all addresses a server name has side by side, so one that doesn't answer no longer holds up the others.
+Fixed: Settings stays open after you turn the app lock on or off.
+Fixed: long values in Settings, the time of an export and the line under "Cameras" are no longer cut off.
+
 ## v1.0.17 (2026-12-24)
 
 After wrong PINs, the wait goes on while FrigateCtrl is closed, and a wait that is over no longer starts again when you open FrigateCtrl again.

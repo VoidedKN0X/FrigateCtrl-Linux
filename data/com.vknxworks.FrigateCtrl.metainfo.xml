@@ -87,6 +87,12 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.18" date="2026-12-24">
+      <description>
+        <p>The app lock now covers everything of FrigateCtrl, open dialogs included. After unlocking, what was open is still there.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/FrigateCtrl-Linux/releases/tag/v1.0.18</url>
+    </release>
     <release version="1.0.17" date="2026-12-24">
       <description>
         <p>After wrong PINs, the wait goes on while FrigateCtrl is closed, and a wait that is over no longer starts again when you open FrigateCtrl again.</p>
