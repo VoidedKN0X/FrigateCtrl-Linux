@@ -245,7 +245,7 @@ impl Window {
         rt::spawn_local(async move {
             // A keyring that takes long doesn't hold up the app: what needs the login follows it.
             let first = rt::rt().spawn(session::load());
-            if !matches!(rt::run(tokio::time::timeout(std::time::Duration::from_secs(2), first)).await, Ok(Ok(true))) {
+            if !matches!(rt::run(async move { tokio::time::timeout(std::time::Duration::from_secs(2), first).await }).await, Ok(Ok(true))) {
                 this.keep_loading();
             }
             if session::configured() {
