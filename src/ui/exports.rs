@@ -84,6 +84,12 @@ fn poll(tab: &Rc<Tab>) {
             if tab.epoch.get() != g {
                 return;
             }
+            // Drawn again only for something new: at rest nothing moves, and an open menu stays open.
+            let said = |tab: &Tab| {
+                let jobs: std::collections::BTreeMap<_, _> = tab.jobs.borrow().iter().map(|(k, v)| (k.clone(), format!("{v:?}"))).collect();
+                format!("{:?} {jobs:?} {:?}", tab.list.borrow(), tab.error.borrow())
+            };
+            let before = said(&tab);
             match r {
                 Ok((list, jobs)) => {
                     tab.jobs.replace(jobs.into_iter().map(|j| (j.id.clone(), j)).collect());
@@ -94,7 +100,9 @@ fn poll(tab: &Rc<Tab>) {
                     tab.error.replace(Some(util::err_text(&e)));
                 }
             }
-            draw(&tab);
+            if said(&tab) != before {
+                draw(&tab);
+            }
             let running = tab.list.borrow().as_ref().map(|l| l.iter().any(|e| e.in_progress)).unwrap_or(false);
             glib::timeout_future(std::time::Duration::from_secs(if running { 3 } else { 30 })).await;
             if tab.epoch.get() != g {
@@ -194,12 +202,11 @@ fn export_row(tab: &Rc<Tab>, e: &frigate::Export) -> gtk::Widget {
     tbox.add_css_class("event-thumb");
     img::load_into(&pic, e.thumb_path.clone());
     if e.in_progress {
-        let sp = adw::Spinner::new();
-        sp.add_css_class("on-video");
-        sp.set_size_request(22, 22);
-        sp.set_halign(gtk::Align::Center);
-        sp.set_valign(gtk::Align::Center);
-        thumb.add_overlay(&sp);
+        // A still sign: a spinner kept the phone drawing for as long as the export took.
+        let i = gtk::Image::from_icon_name("content-loading-symbolic");
+        i.add_css_class("on-video");
+        i.set_pixel_size(26);
+        thumb.add_overlay(&i);
     } else {
         let i = gtk::Image::from_icon_name("media-playback-start-symbolic");
         i.add_css_class("on-video");

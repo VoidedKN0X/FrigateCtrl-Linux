@@ -2,7 +2,6 @@
 //! Building blocks the screens share (CtrlComponents.kt, SettingsKit.kt): loading, errors, actions
 //! with a toast, chips, cards, settings-style groups and the Ctrl series headers.
 
-use std::cell::Cell;
 use std::future::Future;
 use std::rc::Rc;
 
@@ -525,24 +524,11 @@ pub fn hero(label: &str, trailing: &str, content: &impl IsA<gtk::Widget>) -> gtk
     b
 }
 
-/// A thin progress bar (determinate with a fraction, else pulsing).
+/// A thin progress bar: the fraction, or empty while it isn't known yet (never moving by itself).
 pub fn progress(fraction: Option<f64>) -> gtk::ProgressBar {
     let p = gtk::ProgressBar::new();
     p.add_css_class("ctrl-progress");
-    match fraction {
-        Some(f) => p.set_fraction(f.clamp(0.0, 1.0)),
-        None => {
-            p.pulse();
-            let w = p.downgrade();
-            glib::timeout_add_local(std::time::Duration::from_millis(120), move || match w.upgrade() {
-                Some(p) if p.is_visible() => {
-                    p.pulse();
-                    glib::ControlFlow::Continue
-                }
-                _ => glib::ControlFlow::Break,
-            });
-        }
-    }
+    p.set_fraction(fraction.unwrap_or(0.0).clamp(0.0, 1.0));
     p
 }
 
