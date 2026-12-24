@@ -8,6 +8,7 @@ pub mod health;
 pub mod history;
 pub mod home;
 pub mod img;
+pub mod cover;
 pub mod lock;
 pub mod motion;
 pub mod notifications;

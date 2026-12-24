@@ -65,7 +65,7 @@ pub fn view(win: &Window) -> gtk::Widget {
             if total > 0 {
                 parts.push(pf(total, "{a0} new alert", "{a0} new alerts", &[("a0", &total as &dyn std::fmt::Display)]));
             }
-            sub.append(&util::line(&parts.join(t(" · ")), &["mono", "dim-label"]));
+            sub.append(&util::label(&parts.join(t(" · ")), &["mono", "dim-label"]));
             if s.is_http() {
                 sub.append(&setup::not_encrypted_badge());
             }

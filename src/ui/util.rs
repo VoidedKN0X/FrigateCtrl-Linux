@@ -388,9 +388,54 @@ pub fn switch_row(icon: Option<&str>, title: &str, subtitle: Option<&str>, on: b
     r
 }
 
+/// The values of a choice row: over more lines when they are long, in the row and in its list.
+fn wrap_values(r: &adw::ComboRow) {
+    let text = |item: &gtk::ListItem| item.item().and_downcast::<gtk::StringObject>().map(|s| s.string()).unwrap_or_default();
+    let value = gtk::SignalListItemFactory::new();
+    value.connect_setup(|_, i| {
+        let l = gtk::Label::builder().wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).xalign(1.0).justify(gtk::Justification::Right).max_width_chars(16).build();
+        if let Some(i) = i.downcast_ref::<gtk::ListItem>() {
+            i.set_child(Some(&l));
+        }
+    });
+    value.connect_bind(move |_, i| {
+        let Some(i) = i.downcast_ref::<gtk::ListItem>() else { return };
+        if let Some(l) = i.child().and_downcast::<gtk::Label>() {
+            l.set_label(&text(i));
+        }
+    });
+    let list = gtk::SignalListItemFactory::new();
+    list.connect_setup(|_, i| {
+        let b = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+        b.append(&gtk::Label::builder().wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).xalign(0.0).hexpand(true).max_width_chars(22).build());
+        b.append(&gtk::Image::from_icon_name("object-select-symbolic"));
+        if let Some(i) = i.downcast_ref::<gtk::ListItem>() {
+            i.set_child(Some(&b));
+            i.connect_selected_notify(|i| {
+                if let Some(c) = i.child().and_then(|b| b.last_child()) {
+                    c.set_opacity(if i.is_selected() { 1.0 } else { 0.0 });
+                }
+            });
+        }
+    });
+    list.connect_bind(move |_, i| {
+        let Some(i) = i.downcast_ref::<gtk::ListItem>() else { return };
+        let Some(b) = i.child() else { return };
+        if let Some(l) = b.first_child().and_downcast::<gtk::Label>() {
+            l.set_label(&text(i));
+        }
+        if let Some(c) = b.last_child() {
+            c.set_opacity(if i.is_selected() { 1.0 } else { 0.0 });
+        }
+    });
+    r.set_factory(Some(&value));
+    r.set_list_factory(Some(&list));
+}
+
 /// A row showing the current choice; picking another calls `f` with its position.
 pub fn choice_row(icon: Option<&str>, title: &str, options: &[&str], selected: u32, f: impl Fn(u32) + 'static) -> adw::ComboRow {
     let r = adw::ComboRow::builder().title(glib::markup_escape_text(title)).model(&gtk::StringList::new(options)).selected(selected).build();
+    wrap_values(&r);
     if let Some(i) = icon {
         r.add_prefix(&row_tile(i));
     }

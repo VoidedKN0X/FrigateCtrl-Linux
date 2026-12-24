@@ -8,23 +8,16 @@ use std::rc::Rc;
 use adw::prelude::*;
 use gtk::glib;
 
-use crate::data::{lock, prefs, session};
+pub use crate::data::away::expect_return;
+use crate::data::{away, lock, prefs, session};
 use crate::i18n::{f, t};
 use crate::rt;
+use crate::ui::cover::{self, own};
 use crate::ui::util;
 use crate::ui::window::Window;
 
 thread_local! {
     static LOCKED: Cell<bool> = Cell::new(lock::enabled());
-    /// When FrigateCtrl was last sent to the background (boot-clock seconds), 0 while on screen.
-    static LEFT_AT: Cell<f64> = const { Cell::new(0.0) };
-    /// The current trip away was started by the app itself (a link, a trailer, a file dialog).
-    static EXEMPT: Cell<bool> = const { Cell::new(false) };
-    static EXPECT_RETURN: Cell<f64> = const { Cell::new(0.0) };
-}
-
-fn now() -> f64 {
-    std::fs::read_to_string("/proc/uptime").ok().and_then(|s| s.split_whitespace().next().and_then(|x| x.parse().ok())).unwrap_or_else(|| glib::monotonic_time() as f64 / 1e6)
 }
 
 pub fn is_locked() -> bool {
@@ -36,55 +29,36 @@ pub fn clear_locked() {
     LOCKED.with(|l| l.set(false));
 }
 
-/// The app is about to open something else (browser, calendar, file dialog): coming straight back
-/// doesn't ask for the PIN again, unless the trip takes more than 5 minutes.
-pub fn expect_return() {
-    EXPECT_RETURN.with(|e| e.set(now()));
+/// "Lock again" in milliseconds; None: only when the app restarts.
+fn timeout_ms() -> Option<i64> {
+    let after = prefs::load().lock_after() as i64;
+    (after >= 0).then_some(after * 1000)
 }
 
 /// The app lock is on and the lock-again time has passed while away.
 pub fn expired() -> bool {
-    let since = LEFT_AT.with(|l| l.get());
-    if !lock::enabled() || since == 0.0 {
-        return false;
-    }
-    let after = prefs::load().lock_after();
-    if after < 0 {
-        return false;
-    }
-    let limit = if EXEMPT.with(|e| e.get()) { after.max(300) } else { after } as f64;
-    now() - since >= limit
+    lock::enabled() && away::must_lock(timeout_ms())
 }
 
 pub fn left_app() {
-    if LEFT_AT.with(|l| l.get()) != 0.0 {
-        return;
-    }
-    let trip = EXPECT_RETURN.with(|e| e.replace(0.0));
-    let n = now();
-    let exempt = trip > 0.0 && n - trip < 5.0;
-    EXEMPT.with(|e| e.set(exempt));
-    LEFT_AT.with(|l| l.set(n));
-    if exempt {
-        return;
-    }
-    // "As soon as you leave": lock before the app is hidden, so the key is gone in the background.
-    if lock::enabled() && prefs::load().lock_after() == 0 {
-        if let Some(w) = Window::current() {
-            lock_now(&w);
+    away::left();
+    // "As soon as you leave" locks without waiting for the return, so the key is gone in the background.
+    away::when_gone(|| {
+        if timeout_ms() == Some(0) && expired() {
+            if let Some(w) = Window::current() {
+                lock_now(&w);
+            }
         }
-    }
+    });
 }
 
 pub fn returned(win: &Window) {
-    let was_away = LEFT_AT.with(|l| l.get()) != 0.0;
+    let was_away = away::must_lock(Some(0));
     let exp = expired();
-    LEFT_AT.with(|l| l.set(0.0));
-    EXEMPT.with(|e| e.set(false));
-    EXPECT_RETURN.with(|e| e.set(0.0));
+    away::here();
     if !is_locked() && exp {
         lock_now(win);
-    } else if is_locked() && was_away && win.layers().visible_child_name().as_deref() == Some("lock") {
+    } else if is_locked() && was_away && cover::shown(win.widget()) {
         // Offer the fingerprint again on every return.
         if let Some(f) = OFFER.with(|o| o.borrow().clone()) {
             f();
@@ -110,31 +84,21 @@ pub fn lock_now(win: &Window) {
     show(win);
 }
 
-/// Shows the lock screen over everything (open dialogs close; pages stay underneath).
-pub fn show(win: &Window) {
-    LOCKED.with(|l| l.set(true));
-    if let Some(d) = win.widget().visible_dialog() {
-        d.force_close();
+/// The window is about to come back on the screen: the lock covers it first.
+pub fn before_showing(win: &Window) {
+    if !is_locked() && expired() {
+        lock_now(win);
     }
-    let screen = lock_screen(win);
-    set_layer(win, &screen);
 }
 
-fn set_layer(win: &Window, w: &impl IsA<gtk::Widget>) {
-    let layers = win.layers();
-    if let Some(old) = layers.child_by_name("lock") {
-        layers.remove(&old);
-    }
-    layers.add_named(w, Some("lock"));
-    layers.set_visible_child_name("lock");
+/// Shows the lock screen over everything (cover.rs).
+pub fn show(win: &Window) {
+    LOCKED.with(|l| l.set(true));
+    cover::show(win.widget(), &lock_screen(win));
 }
 
 fn hide_layer(win: &Window) {
-    let layers = win.layers();
-    layers.set_visible_child_name("app");
-    if let Some(old) = layers.child_by_name("lock") {
-        layers.remove(&old);
-    }
+    cover::hide(win.widget());
     OFFER.with(|o| o.replace(None));
 }
 
@@ -467,7 +431,7 @@ fn lock_screen(win: &Window) -> gtk::Widget {
     let p = Rc::downgrade(&pad);
     forgot.connect_clicked(move |_| {
         let (w, p) = (w.clone(), p.clone());
-        util::confirm(t("Forgot your PIN?"), Some(t("The PIN can't be recovered, because your login is encrypted with it. FrigateCtrl will log out and forget the server, the app lock and anything kept from the server. Your Frigate server isn't changed. If your phone has a screen lock, you'll confirm with it first.")), t("Log out and reset"), true, move || {
+        own(|| util::confirm(t("Forgot your PIN?"), Some(t("The PIN can't be recovered, because your login is encrypted with it. FrigateCtrl will log out and forget the server, the app lock and anything kept from the server. Your Frigate server isn't changed. If your phone has a screen lock, you'll confirm with it first.")), t("Log out and reset"), true, move || {
             let (w, p) = (w.clone(), p.clone());
             rt::spawn_local(async move {
                 // Only the phone's owner may reset it: confirm with the phone's password first.
@@ -477,10 +441,10 @@ fn lock_screen(win: &Window) -> gtk::Widget {
                             p.say(t("Couldn't show the screen lock prompt"), true);
                         }
                     }
-                    _ => reset(&w),
+                    _ => reset(&w, p),
                 }
             });
-        });
+        }));
     });
     pad.bottom.append(&forgot);
     tick_lockout(&pad, normal);
@@ -496,18 +460,23 @@ fn lock_screen(win: &Window) -> gtk::Widget {
 
 /// "Forgot PIN?" confirmed: written down first, then FrigateCtrl logs out, then the lock goes off.
 /// Cut off halfway, it is finished at the next start.
-fn reset(win: &Window) {
+fn reset(win: &Window, pad: std::rc::Weak<Pad>) {
     let w = win.clone();
     rt::spawn_local(async move {
         if crate::data::reset::begin() {
             crate::ui::window::forget_server_data();
         }
         if !rt::run(crate::data::reset::run()).await {
-            w.toast(t("Couldn't delete everything, so the app lock stays on. Try again."));
+            if let Some(p) = pad.upgrade() {
+                p.say(t("Couldn't delete everything, so the app lock stays on. Try again."), true);
+            }
             return;
         }
         LOCKED.with(|l| l.set(false));
         hide_layer(&w);
+        if let Some(d) = w.widget().visible_dialog() {
+            d.force_close();
+        }
         w.log_out();
     });
 }
@@ -579,10 +548,13 @@ pub fn request(win: &Window, req: PinRequest, done: impl Fn(bool) + 'static) {
                     pad.say(if req == PinRequest::Disable { t("This phone's keyring didn't answer, so nothing was changed. Try again.") } else { t("Couldn't save the PIN. Try again.") }, true);
                     return;
                 }
-                if req == PinRequest::Enable {
+                // The app locked while the PIN was being changed: the lock stays.
+                if req != PinRequest::Change {
                     LOCKED.with(|l| l.set(false));
                 }
-                hide_layer(&w);
+                if !is_locked() {
+                    hide_layer(&w);
+                }
                 done(true);
             });
         })
@@ -670,5 +642,6 @@ pub fn request(win: &Window, req: PinRequest, done: impl Fn(bool) + 'static) {
         r.grab_focus();
     });
     unsafe { wrapper.set_data("pad", pad) };
-    set_layer(win, &wrapper);
+    // In the place of the lock: the app is hidden behind it, and a lock that comes takes it over.
+    cover::show(win.widget(), &wrapper);
 }

@@ -220,7 +220,11 @@ fn export_row(tab: &Rc<Tab>, e: &frigate::Export) -> gtk::Widget {
     name.set_lines(2);
     name.set_ellipsize(gtk::pango::EllipsizeMode::End);
     col.append(&name);
-    col.append(&util::line(&format!("{} · {}", session::pretty(&e.camera), if e.date > 0.0 { util::fmt_time(e.date, "%a %e %b %H:%M").replace("  ", " ") } else { String::new() }), &["mono", "caption", "dim-label"]));
+    let when = util::label(&format!("{} · {}", session::pretty(&e.camera), if e.date > 0.0 { util::fmt_time(e.date, "%a %e %b %H:%M").replace("  ", " ") } else { String::new() }), &["mono", "caption", "dim-label"]);
+    // On two lines rather than without its time.
+    when.set_lines(2);
+    when.set_ellipsize(gtk::pango::EllipsizeMode::End);
+    col.append(&when);
     let busy = tab.busy.borrow().as_deref() == Some(e.id.as_str());
     let dl = if busy { tab.busy_progress.get() } else { None };
     let progress = e.in_progress.then(|| frigate::ExportProgress::of(tab.jobs.borrow().get(&e.id), Some(e), 0.0));

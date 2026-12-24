@@ -22,8 +22,6 @@ struct Inner {
     win: adw::ApplicationWindow,
     nav: adw::NavigationView,
     toasts: adw::ToastOverlay,
-    /// "app" (the screens) or "lock" (the lock screen over them).
-    layers: gtk::Stack,
     tabs: RefCell<Option<adw::ViewStack>>,
     /// The tabs are built (configured and unlocked once).
     ready: Cell<bool>,
@@ -47,10 +45,8 @@ impl Window {
         let nav = adw::NavigationView::new();
         let toasts = adw::ToastOverlay::new();
         toasts.set_child(Some(&nav));
-        let layers = gtk::Stack::new();
-        layers.add_named(&toasts, Some("app"));
-        layers.set_transition_type(gtk::StackTransitionType::Crossfade);
-        let win = adw::ApplicationWindow::builder().application(app).title("FrigateCtrl").default_width(420).default_height(860).width_request(360).height_request(294).content(&layers).build();
+        let win = adw::ApplicationWindow::builder().application(app).title("FrigateCtrl").default_width(420).default_height(860).width_request(360).height_request(294).build();
+        crate::ui::cover::install(&win, &toasts);
         // With alerts on, closing the window keeps FrigateCtrl checking in the background.
         win.connect_close_request(|w| {
             let p = prefs::load();
@@ -105,7 +101,6 @@ impl Window {
             win,
             nav,
             toasts,
-            layers,
             tabs: RefCell::new(None),
             ready: Cell::new(false),
             loading: Cell::new(false),
@@ -138,6 +133,7 @@ impl Window {
         CURRENT.with(|c| c.borrow().clone())
     }
     pub fn present(&self) {
+        crate::ui::lock::before_showing(self);
         self.0.win.present();
     }
     pub fn widget(&self) -> &adw::ApplicationWindow {
@@ -145,9 +141,6 @@ impl Window {
     }
     pub fn nav(&self) -> &adw::NavigationView {
         &self.0.nav
-    }
-    pub fn layers(&self) -> &gtk::Stack {
-        &self.0.layers
     }
     pub fn push(&self, p: &adw::NavigationPage) {
         self.0.nav.push(p);

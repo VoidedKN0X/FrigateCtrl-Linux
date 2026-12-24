@@ -112,7 +112,6 @@ pub async fn fetch_fingerprint(base: &str) -> Result<String> {
     let port = u.port_or_known_default().unwrap_or(443);
     tokio::task::spawn_blocking(move || -> Result<String> {
         use std::io::Write;
-        use std::net::ToSocketAddrs;
         let capture = Arc::new(Capture(std::sync::Mutex::new(None), provider()));
         let cfg = rustls::ClientConfig::builder_with_provider(provider())
             .with_safe_default_protocol_versions()?
@@ -121,9 +120,7 @@ pub async fn fetch_fingerprint(base: &str) -> Result<String> {
             .with_no_client_auth();
         let name = ServerName::try_from(host.clone())?;
         let mut conn = rustls::ClientConnection::new(Arc::new(cfg), name)?;
-        let addr = (host.as_str(), port).to_socket_addrs()?.next().context("no address")?;
-        let mut sock = std::net::TcpStream::connect_timeout(&addr, std::time::Duration::from_secs(15))?;
-        sock.set_read_timeout(Some(std::time::Duration::from_secs(15)))?;
+        let mut sock = super::dial::connect_blocking(crate::rt::rt(), host.trim_matches(['[', ']']), port, std::time::Duration::from_secs(15))?;
         let mut tls = rustls::Stream::new(&mut conn, &mut sock);
         let _ = tls.flush();
         let leaf = capture.0.lock().unwrap().take();
