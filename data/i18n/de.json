@@ -489,5 +489,19 @@
 "{n} picture": "{n} Bild",
 "{n} pictures": "{n} Bilder",
 "Frigate forgets this person and deletes their {n} picture.": "Frigate vergisst diese Person und löscht ihr {n} Bild.",
-"Frigate forgets this person and deletes their {n} pictures.": "Frigate vergisst diese Person und löscht ihre {n} Bilder."
+"Frigate forgets this person and deletes their {n} pictures.": "Frigate vergisst diese Person und löscht ihre {n} Bilder.",
+"Waiting for the keyring": "Warten auf den Schlüsselbund",
+"It isn't clear whether the app lock is on, because its file couldn't be read. This phone's keyring knows, and FrigateCtrl goes on by itself as soon as it answers.": "Es ist unklar, ob die App-Sperre an ist, weil ihre Datei nicht gelesen werden konnte. Der Schlüsselbund dieses Telefons weiß es, und FrigateCtrl macht von selbst weiter, sobald er antwortet.",
+"Unlocked, but this couldn't be saved. Is this phone's storage full?": "Entsperrt, aber das konnte nicht gespeichert werden. Ist der Speicher dieses Telefons voll?",
+"Something saved couldn't be read": "Etwas Gespeichertes konnte nicht gelesen werden",
+"What couldn't be read was not deleted.": "Was nicht gelesen werden konnte, wurde nicht gelöscht.",
+"OK": "OK",
+"App lock: what it saved was damaged, so the lock is off now. Set a PIN again.": "App-Sperre: Was sie gespeichert hatte, war beschädigt, deshalb ist die Sperre jetzt aus. Lege wieder eine PIN fest.",
+"This couldn't be saved. Is this phone's storage full?": "Das konnte nicht gespeichert werden. Ist der Speicher dieses Telefons voll?",
+"Couldn't log out, because nothing could be saved. Is this phone's storage full?": "Abmelden ging nicht, weil nichts gespeichert werden konnte. Ist der Speicher dieses Telefons voll?",
+"You're logged out, but the app lock is still on: this phone's keyring didn't answer.": "Du bist abgemeldet, aber die App-Sperre ist noch an: Der Schlüsselbund dieses Telefons hat nicht geantwortet.",
+"Your Frigate server: its address may be missing. Log in again if FrigateCtrl asks for it.": "Dein Frigate-Server: Die Adresse kann fehlen. Melde dich erneut an, wenn FrigateCtrl danach fragt.",
+"Settings: some are back to what they were at the start. Check them, notifications too.": "Einstellungen: Einige sind wieder wie am Anfang. Prüfe sie, auch die für Benachrichtigungen.",
+"Alerts: which ones were already shown may be gone, so one may come twice.": "Meldungen: Welche schon gezeigt wurden, kann weg sein. Eine kann also doppelt kommen.",
+"The server sent this change on to another address ({host}), so it wasn't carried out. Check the server address in FrigateCtrl.": "Der Server hat diese Änderung an eine andere Adresse ({host}) weitergeleitet, deshalb wurde sie nicht ausgeführt. Prüfe die Serveradresse in FrigateCtrl."
 }

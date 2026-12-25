@@ -4,7 +4,9 @@
 mod plain;
 mod api;
 mod data;
+mod haptic;
 mod i18n;
+mod intact;
 mod media;
 mod notify;
 mod ntfyctrl;
@@ -52,6 +54,8 @@ fn main() -> glib::ExitCode {
         .init();
     data::guard::harden_process();
     let _ = rt::rt();
+    // How the lock's file is, before anything is written.
+    data::lock::init();
     // "Forgot PIN?" that was cut off is finished before anything shows.
     if data::reset::pending() {
         rt::rt().block_on(data::reset::run());
@@ -59,13 +63,8 @@ fn main() -> glib::ExitCode {
     // The app lock's state in the keyring and in the app's files are brought in line, off the start
     // path (it asks the keyring). A lock that was taken off by deleting a file comes back on.
     std::thread::spawn(|| {
-        if data::lock::reconcile() {
-            gtk::glib::MainContext::default().invoke(|| {
-                if let Some(w) = ui::window::Window::current() {
-                    ui::lock::lock_now(&w);
-                }
-            });
-        }
+        let turned_on = rt::rt().block_on(data::lock::reconcile());
+        glib::MainContext::default().invoke(move || ui::lock::settled(turned_on));
     });
     gio::resources_register_include!("frigatectrl.gresource").expect("bundled resources");
     let app = adw::Application::builder().application_id(app_id()).build();

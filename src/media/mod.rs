@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 pub mod live;
+pub mod hand;
+pub mod place;
 pub mod player;
 pub mod talk;
 pub mod turn;

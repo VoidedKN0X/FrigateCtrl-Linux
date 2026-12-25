@@ -164,7 +164,7 @@ impl Window {
         let t = adw::Toast::new("");
         // Fewer characters a line when the text is large, or the message is measured wider than the
         // screen, too low for its lines, and the first and last line are cut off.
-        let chars = (34.0 * 98304.0 / gtk::Settings::default().map_or(98304, |s| s.gtk_xft_dpi()).max(98304) as f64) as i32;
+        let chars = (30.0 * 98304.0 / gtk::Settings::default().map_or(98304, |s| s.gtk_xft_dpi()).max(98304) as f64) as i32;
         let label = gtk::Label::builder().label(text).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).max_width_chars(chars).justify(gtk::Justification::Center).build();
         t.set_custom_title(Some(&label));
         t.set_timeout(4);
@@ -231,6 +231,10 @@ impl Window {
     }
 
     pub fn start(&self, show: bool) {
+        // The lock first: how long the rest takes, or what of it can't be read, makes no difference to it.
+        if lock::enabled() {
+            crate::ui::lock::show(self);
+        }
         self.0.nav.replace(&[util::bare_page("FrigateCtrl", &util::spinner())]);
         let this = self.clone();
         crate::notify::on_checked(move || this.refresh_all());
@@ -245,23 +249,13 @@ impl Window {
                 crate::notify::schedule();
                 crate::notify::check_now(None);
             }
-            if !show {
-                // Started at login for alerts: nothing to draw until the window is opened.
+            if !show && !this.0.ready.get() {
+                // Started at login for alerts: nothing to draw until the window is opened (and unlocked).
                 this.0.nav.replace(&[util::bare_page("FrigateCtrl", &gtk::Box::new(gtk::Orientation::Vertical, 0))]);
-                if !session::configured() {
-                    this.show_setup(false);
-                } else if lock::enabled() {
-                    crate::ui::lock::show(&this);
-                } else {
-                    this.after_unlock();
-                }
-                return;
             }
-            if !session::configured() {
-                this.show_setup(false);
-            } else if lock::enabled() {
-                crate::ui::lock::show(&this);
-            } else {
+            // (Locked: unlocking goes on from here.)
+            if !crate::ui::lock::is_locked() {
+                tell_unreadable(this.widget());
                 this.after_unlock();
             }
         });
@@ -305,6 +299,10 @@ impl Window {
             self.take_pending();
             return;
         }
+        if !session::configured() {
+            self.show_setup(false);
+            return;
+        }
         self.0.ready.set(true);
         self.0.nav.replace(&[home::page(self)]);
         crate::notify::schedule();
@@ -326,14 +324,24 @@ impl Window {
 
     /// Log out: the server, the login, the app lock and everything kept from the server go.
     pub fn log_out(&self) {
-        crate::ui::lock::clear_locked();
-        self.show_setup(false);
+        let w = self.clone();
         rt::spawn_local(async move {
-            rt::run(async {
+            // On this phone first: otherwise the login would be back at the next start.
+            if !rt::run(session::let_go()).await {
+                util::toast(t("Couldn't log out, because nothing could be saved. Is this phone's storage full?"));
+                return;
+            }
+            w.show_setup(false);
+            let unlocked = rt::run(async {
                 let _ = session::forget().await;
-                let _ = lock::disable().await;
+                !lock::enabled() || lock::disable().await
             })
             .await;
+            if unlocked {
+                crate::ui::lock::clear_locked();
+            } else {
+                util::toast(t("You're logged out, but the app lock is still on: this phone's keyring didn't answer."));
+            }
             forget_server_data();
         });
     }
@@ -457,4 +465,18 @@ pub fn cert_changed() {
     if let Some(w) = Window::current() {
         w.watch();
     }
+}
+
+/// Says once what of the app's own files couldn't be read.
+pub fn tell_unreadable(win: &impl IsA<gtk::Widget>) {
+    // Behind the app lock the note stays where it is: unlocking calls this again.
+    if win.as_ref().downcast_ref::<adw::ApplicationWindow>().is_some_and(crate::ui::cover::shown) {
+        return;
+    }
+    crate::ui::unreadable::tell(win, &[
+        (session::path(), t("Your Frigate server: its address may be missing. Log in again if FrigateCtrl asks for it.")),
+        (prefs::path(), t("Settings: some are back to what they were at the start. Check them, notifications too.")),
+        (crate::notify::state_path(), t("Alerts: which ones were already shown may be gone, so one may come twice.")),
+        (lock::lost_file(), t("App lock: what it saved was damaged, so the lock is off now. Set a PIN again.")),
+    ]);
 }

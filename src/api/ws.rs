@@ -60,13 +60,14 @@ pub async fn connect(path: &str) -> Result<(Reader, Writer)> {
     // Websockets need a client without a read timeout: build one for this connection.
     a.check_url(&url)?;
     let mut tried = false;
+    let who = a.who();
     let resp = loop {
         let mut rb = a.authed(a.stream_client()?.request(Method::GET, &url));
         for (k, v) in &headers {
             rb = rb.header(*k, v);
         }
         let resp = rb.send().await.map_err(|e| anyhow!(a.describe(&e)))?;
-        a.take_token(&resp).await;
+        a.take_token(&who, &resp).await;
         if resp.status().as_u16() == 401 && !tried {
             tried = true;
             // One fresh login, like every other request.

@@ -8,6 +8,8 @@ use std::rc::Rc;
 use gst::prelude::*;
 use gtk::glib;
 
+use super::hand::Hand;
+
 #[derive(Default)]
 struct Callbacks {
     eos: Option<std::rc::Rc<dyn Fn()>>,
@@ -19,6 +21,8 @@ struct Callbacks {
 
 struct Inner {
     playbin: gst::Element,
+    /// What playbin is told goes through this: a sound service that hangs may not hold the window.
+    hand: Hand,
     _watch: RefCell<Option<gst::bus::BusWatchGuard>>,
     cb: RefCell<Callbacks>,
     /// A seek waiting for the pipeline to be ready (ms), and whether to play afterwards.
@@ -52,7 +56,7 @@ impl Player {
         playbin.set_property("video-sink", &sink);
         let flags = 0x1 | if with_audio { 0x2 } else { 0 } | 0x10 | 0x200 | 0x400;
         playbin.set_property_from_str("flags", &flags.to_string());
-        let p = Player(Rc::new(Inner { playbin: playbin.clone(), _watch: RefCell::new(None), cb: RefCell::new(Callbacks::default()), pending: Cell::new(None), rate: Cell::new(1.0), want_play: Cell::new(false), loaded: Cell::new(false) }));
+        let p = Player(Rc::new(Inner { hand: Hand::new(&playbin)?, playbin: playbin.clone(), _watch: RefCell::new(None), cb: RefCell::new(Callbacks::default()), pending: Cell::new(None), rate: Cell::new(1.0), want_play: Cell::new(false), loaded: Cell::new(false) }));
         weak.replace(Some(Rc::downgrade(&p.0)));
         let bus = playbin.bus()?;
         let w = Rc::downgrade(&p.0);
@@ -60,6 +64,10 @@ impl Player {
             .add_watch_local(move |_, msg| {
                 let Some(i) = w.upgrade() else { return glib::ControlFlow::Break };
                 let me = Player(i.clone());
+                // About what was open before.
+                if i.hand.between() && !matches!(msg.view(), gst::MessageView::StateChanged(_)) {
+                    return glib::ControlFlow::Continue;
+                }
                 match msg.view() {
                     gst::MessageView::Eos(_) => {
                         if let Some(f) = { let c = i.cb.borrow().eos.clone(); c } {
@@ -78,7 +86,7 @@ impl Player {
                         if let Some((ms, play, accurate)) = i.pending.take() {
                             me.do_seek(ms, accurate);
                             i.want_play.set(play);
-                            let _ = i.playbin.set_state(if play { gst::State::Playing } else { gst::State::Paused });
+                            i.hand.set_state(if play { gst::State::Playing } else { gst::State::Paused });
                         } else if let Some(f) = { let c = i.cb.borrow().loading.clone(); c } {
                             f(false);
                         }
@@ -117,22 +125,17 @@ impl Player {
 
     /// Opens `uri` and seeks to `start_ms` once it's ready.
     pub fn load(&self, uri: &str, start_ms: i64, play: bool) {
-        let _ = self.0.playbin.set_state(gst::State::Null);
-        self.0.playbin.set_property("uri", uri);
         self.0.loaded.set(true);
         self.0.pending.set(Some((start_ms, play, true)));
         if let Some(f) = { let c = self.0.cb.borrow().loading.clone(); c } {
             f(true);
         }
-        let _ = self.0.playbin.set_state(gst::State::Paused);
+        self.0.hand.load(uri.to_string(), gst::State::Paused);
     }
 
     fn do_seek(&self, ms: i64, accurate: bool) {
-        let mut flags = gst::SeekFlags::FLUSH;
-        flags |= if accurate { gst::SeekFlags::ACCURATE } else { gst::SeekFlags::KEY_UNIT | gst::SeekFlags::SNAP_NEAREST };
-        let pos = gst::ClockTime::from_mseconds(ms.max(0) as u64);
-        let rate = self.0.rate.get();
-        let _ = self.0.playbin.seek(rate, flags, gst::SeekType::Set, pos, gst::SeekType::None, gst::ClockTime::NONE);
+        let how = if accurate { gst::SeekFlags::ACCURATE } else { gst::SeekFlags::KEY_UNIT | gst::SeekFlags::SNAP_NEAREST };
+        self.0.hand.seek_with(ms, self.0.rate.get(), how);
     }
 
     /// Seeks within what's loaded (`accurate` false: the nearest key frame, for scrubbing).
@@ -149,11 +152,12 @@ impl Player {
         if !self.0.loaded.get() || self.0.pending.get().is_some() {
             return None;
         }
-        self.0.playbin.query_position::<gst::ClockTime>().map(|p| p.mseconds() as i64)
+        // (Not guessed on between two answers: the speed isn't always 1.)
+        self.0.hand.place.position(false)
     }
 
     pub fn duration_ms(&self) -> Option<i64> {
-        self.0.playbin.query_duration::<gst::ClockTime>().map(|p| p.mseconds() as i64)
+        self.0.hand.place.duration()
     }
 
     pub fn play(&self) {
@@ -162,7 +166,7 @@ impl Player {
             self.0.pending.set(Some((ms, true, a)));
             return;
         }
-        let _ = self.0.playbin.set_state(gst::State::Playing);
+        self.0.hand.set_state(gst::State::Playing);
     }
 
     pub fn pause(&self) {
@@ -171,7 +175,7 @@ impl Player {
             self.0.pending.set(Some((ms, false, a)));
             return;
         }
-        let _ = self.0.playbin.set_state(gst::State::Paused);
+        self.0.hand.set_state(gst::State::Paused);
     }
 
     pub fn is_playing(&self) -> bool {
@@ -185,11 +189,11 @@ impl Player {
     /// Playback speed (0.5×–16×), applied with a seek to where it is now.
     pub fn set_rate(&self, rate: f64) {
         self.0.rate.set(rate);
-        if let Some(pos) = self.position_ms() {
+        // (With the time since that was last heard: else it would jump back a little.)
+        if let Some(pos) = self.position_ms().and(self.0.hand.place.position(self.is_playing())) {
             self.do_seek(pos, false);
         }
     }
-
 }
 
 impl Player {
@@ -198,12 +202,6 @@ impl Player {
         self.0.pending.set(None);
         self.0.loaded.set(false);
         self.0.want_play.set(false);
-        let _ = self.0.playbin.set_state(gst::State::Null);
-    }
-}
-
-impl Drop for Inner {
-    fn drop(&mut self) {
-        let _ = self.playbin.set_state(gst::State::Null);
+        self.0.hand.set_state(gst::State::Null);
     }
 }

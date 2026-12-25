@@ -361,8 +361,12 @@ fn attempt(s: &Rc<Setup>, base: String, pin: String, http_ok: bool, fallback: Op
         match r {
             Ok(token) => {
                 let (b, u, p, pn) = (base.clone(), user.clone(), password.clone(), pin.clone());
-                rt::run(async move { session::save_login(&b, &u, &p, &token, &pn, insecure).await }).await;
+                let saved = rt::run(async move { session::save_login(&b, &u, &p, &token, &pn, insecure).await }).await;
                 s2.set_busy(false);
+                if saved.is_none() {
+                    s2.show_error(t("This couldn't be saved. Is this phone's storage full?"));
+                    return;
+                }
                 if session::unsaved() {
                     s2.win.keep_loading();
                     util::toast(t("You're logged in, but this phone's keyring isn't answering. FrigateCtrl keeps trying to save your login."));

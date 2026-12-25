@@ -4,6 +4,7 @@
 //! redirect to anywhere else, and plain http is only used after the person confirmed it. A 401 logs
 //! in again with the saved username and password, like Android's interceptor.
 
+pub mod sent_on;
 pub mod dial;
 pub mod faces;
 pub mod frigate;
@@ -41,6 +42,9 @@ impl std::fmt::Display for ApiError {
 }
 impl std::error::Error for ApiError {}
 
+/// A login: server, username, password.
+pub type Who = (String, String, String);
+
 #[derive(Default)]
 struct State {
     base: String,
@@ -51,7 +55,8 @@ struct State {
     password: String,
     /// While setting up, nothing is saved until the login worked.
     persist: bool,
-    client: Option<(String, reqwest::Client)>,
+    /// For what is read, and for changes ([sent_on]).
+    client: Option<(String, reqwest::Client, reqwest::Client)>,
 }
 
 /// Why the server wants a login: a session that ended, or a saved login that can't be read now.
@@ -123,6 +128,11 @@ pub fn clean_message(s: &str) -> String {
 }
 
 impl Api {
+    #[cfg(test)]
+    fn for_test(base: &str) -> Api {
+        Api { st: RwLock::new(State { base: base.into(), http_ok: true, ..Default::default() }), cert_changed: Arc::new(AtomicBool::new(false)) }
+    }
+
     pub fn base(&self) -> String {
         self.st.read().unwrap().base.clone()
     }
@@ -184,7 +194,7 @@ impl Api {
         }
     }
 
-    fn build_client(base: &str, pin: &str, changed: Arc<AtomicBool>, timeout: Option<u64>) -> Result<reqwest::Client> {
+    fn build_client(base: &str, pin: &str, changed: Arc<AtomicBool>, timeout: Option<u64>, changes: bool) -> Result<reqwest::Client> {
         let base_origin = origin(base);
         let mut b = reqwest::Client::builder()
             .user_agent(USER_AGENT)
@@ -194,7 +204,13 @@ impl Api {
                 if a.previous().len() > 5 {
                     return a.stop();
                 }
-                if origin(a.url().as_str()) == base_origin { a.follow() } else { a.stop() }
+                if origin(a.url().as_str()) != base_origin {
+                    return a.stop();
+                }
+                match sent_on::refuse(&a).filter(|_| changes) {
+                    Some(e) => a.error(e),
+                    None => a.follow(),
+                }
             }));
         if let Some(s) = timeout {
             b = b.read_timeout(std::time::Duration::from_secs(s));
@@ -206,21 +222,22 @@ impl Api {
     }
 
     /// The shared client for the server (pinned certificate, same-server redirects).
-    pub fn client(&self) -> Result<reqwest::Client> {
+    pub fn client(&self, changes: bool) -> Result<reqwest::Client> {
         {
             let s = self.st.read().unwrap();
             let key = format!("{}|{}", s.base, s.pin);
-            if let Some((k, c)) = &s.client {
+            if let Some((k, read, change)) = &s.client {
                 if *k == key {
-                    return Ok(c.clone());
+                    return Ok(if changes { change.clone() } else { read.clone() });
                 }
             }
         }
         let mut s = self.st.write().unwrap();
         let key = format!("{}|{}", s.base, s.pin);
-        let c = Self::build_client(&s.base, &s.pin, self.cert_changed.clone(), Some(30))?;
-        s.client = Some((key, c.clone()));
-        Ok(c)
+        let build = |changes| Self::build_client(&s.base, &s.pin, self.cert_changed.clone(), Some(30), changes);
+        let (read, change) = (build(false)?, build(true)?);
+        s.client = Some((key, read.clone(), change.clone()));
+        Ok(if changes { change } else { read })
     }
 
     /// A client without a read timeout, for long downloads and live streams.
@@ -229,7 +246,7 @@ impl Api {
             let s = self.st.read().unwrap();
             (s.base.clone(), s.pin.clone())
         };
-        Self::build_client(&base, &pin, self.cert_changed.clone(), None)
+        Self::build_client(&base, &pin, self.cert_changed.clone(), None, false)
     }
 
     /// Refuses plain http unless confirmed, and anything not on the server.
@@ -253,8 +270,25 @@ impl Api {
         if token.is_empty() { rb } else { rb.header("Cookie", format!("{COOKIE}={token}")) }
     }
 
-    /// Picks up a refreshed token from an answer (Frigate renews it as it nears expiry).
-    pub async fn take_token(&self, resp: &reqwest::Response) {
+    /// The login in use: server, username, password.
+    pub fn who(&self) -> Who {
+        let s = self.st.read().unwrap();
+        (s.base.clone(), s.user.clone(), s.password.clone())
+    }
+
+    /// `v` as the token of the login `who`, and whether it is to be saved. None: you logged out or in as somebody
+    /// else since the request went out, so it isn't used.
+    fn renew(&self, who: &Who, v: &str) -> Option<bool> {
+        let mut s = self.st.write().unwrap();
+        if s.base.is_empty() || (&s.base, &s.user, &s.password) != (&who.0, &who.1, &who.2) {
+            return None;
+        }
+        s.token = v.to_string();
+        Some(s.persist)
+    }
+
+    /// Picks up a refreshed token from an answer to a request of `who` (Frigate renews it as it nears expiry).
+    pub async fn take_token(&self, who: &Who, resp: &reqwest::Response) {
         for sc in resp.headers().get_all("set-cookie") {
             let Ok(sc) = sc.to_str() else { continue };
             let Some(rest) = sc.strip_prefix(&format!("{COOKIE}=")) else { continue };
@@ -262,30 +296,24 @@ impl Api {
             if v.is_empty() || v == self.token() {
                 continue;
             }
-            let persist = {
-                let mut s = self.st.write().unwrap();
-                s.token = v.clone();
-                s.persist
-            };
-            if persist {
+            if self.renew(who, &v) == Some(true) {
                 crate::data::session::save_token(v).await;
             }
         }
     }
 
     /// Logs in again with the saved username and password (after a 401). True when a new token came.
-    async fn relogin(&self) -> bool {
-        let (base, user, password) = {
-            let s = self.st.read().unwrap();
-            (s.base.clone(), s.user.clone(), s.password.clone())
-        };
+    async fn relogin(&self, who: &Who) -> bool {
+        let (base, user, password) = who;
         if user.is_empty() || password.is_empty() {
             return false;
         }
-        let Ok(c) = self.client() else { return false };
-        match do_login(&c, &base, &user, &password).await {
+        let Ok(c) = self.client(true) else { return false };
+        match do_login(&c, base, user, password).await {
             Ok(tok) if !tok.is_empty() => {
-                self.st.write().unwrap().token = tok.clone();
+                if self.renew(who, &tok).is_none() {
+                    return false;
+                }
                 crate::data::session::save_token(tok).await;
                 true
             }
@@ -297,8 +325,9 @@ impl Api {
     pub async fn send(&self, method: Method, url: &str, body: Option<Vec<u8>>, extra: &[(&str, String)]) -> Result<reqwest::Response> {
         self.check_url(url)?;
         let mut tried = false;
+        let who = self.who();
         loop {
-            let mut rb = self.authed(self.client()?.request(method.clone(), url));
+            let mut rb = self.authed(self.client(method != Method::GET)?.request(method.clone(), url));
             for (k, v) in extra {
                 rb = rb.header(*k, v);
             }
@@ -309,10 +338,10 @@ impl Api {
                 Ok(r) => r,
                 Err(e) => return Err(anyhow!(self.describe(&e))),
             };
-            self.take_token(&resp).await;
+            self.take_token(&who, &resp).await;
             if resp.status().as_u16() == 401 && !tried {
                 tried = true;
-                if self.relogin().await {
+                if self.relogin(&who).await {
                     continue;
                 }
             }
@@ -324,6 +353,9 @@ impl Api {
     pub fn describe(&self, e: &reqwest::Error) -> String {
         if self.cert_changed.load(Ordering::SeqCst) {
             return t("The server's certificate has changed since you trusted it. If you replaced it yourself, check and trust the new one in Settings › Server & login.").to_string();
+        }
+        if let Some(said) = sent_on::message(e) {
+            return said;
         }
         if e.is_redirect() {
             return t("The server redirected to another address").to_string();
@@ -406,7 +438,7 @@ pub fn server_message(code: u16, text: &str) -> String {
 /// POST /api/login; the token from the answer's cookie ("" when the server sets none).
 pub async fn do_login(c: &reqwest::Client, base: &str, user: &str, password: &str) -> Result<String> {
     let body = serde_json::json!({"user": user, "password": password}).to_string();
-    let resp = c.post(format!("{base}/api/login")).header("Content-Type", "application/json").body(body).send().await.map_err(|e| anyhow!(root_cause(&e)))?;
+    let resp = c.post(format!("{base}/api/login")).header("Content-Type", "application/json").body(body).send().await.map_err(|e| anyhow!(sent_on::message(&e).unwrap_or_else(|| root_cause(&e))))?;
     let code = resp.status().as_u16();
     if code == 401 || code == 400 || code == 403 {
         return Err(ApiError { code, message: t("Wrong username or password").into() }.into());
@@ -432,8 +464,8 @@ pub async fn login(base: &str, user: &str, password: &str, pin: &str, http_ok: b
         return Err(anyhow!(t("Blocked an unencrypted (http) connection")));
     }
     let changed = Arc::new(AtomicBool::new(false));
-    let c = Api::build_client(base, pin, changed, Some(30))?;
-    let token = if user.is_empty() { String::new() } else { do_login(&c, base, user, password).await? };
+    let c = Api::build_client(base, pin, changed.clone(), Some(30), false)?;
+    let token = if user.is_empty() { String::new() } else { do_login(&Api::build_client(base, pin, changed, Some(30), true)?, base, user, password).await? };
     let mut rb = c.get(format!("{base}/api/config"));
     if !token.is_empty() {
         rb = rb.header("Cookie", format!("{COOKIE}={token}"));
@@ -489,5 +521,67 @@ mod cause_tests {
         assert_eq!(plain_cause("certificate has expired"), "certificate has expired");
         assert_eq!(plain_cause("odd (os error x)"), "odd");
         assert_eq!(plain_cause(""), "");
+    }
+}
+
+#[cfg(test)]
+mod late_tests {
+    use super::*;
+
+    #[test]
+    fn a_token_that_comes_after_logging_out_isnt_used() {
+        let a = Api::for_test("");
+        a.reload("https://frigate.example.org", "alice", "pw", "old", "", false);
+        let who = a.who();
+        assert_eq!(a.renew(&who, "new"), Some(true));
+        assert_eq!(a.token(), "new");
+        // Somebody else, another server, a new password; logged out.
+        for (base, user, pw) in [("https://frigate.example.org", "bob", "pw"), ("https://other.example.org", "alice", "pw"), ("https://frigate.example.org", "alice", "pw2")] {
+            a.reload(base, user, pw, "theirs", "", false);
+            assert_eq!(a.renew(&who, "late"), None);
+            assert_eq!(a.token(), "theirs");
+        }
+        a.clear();
+        assert_eq!(a.renew(&who, "late"), None);
+        assert!(a.token().is_empty());
+    }
+}
+
+#[cfg(test)]
+mod redirect_tests {
+    use super::*;
+
+    async fn send(base: &str, m: Method) -> std::result::Result<(), String> {
+        let a = Api::for_test(base);
+        a.call(m, "/old", None).await.map(|_| ()).map_err(|e| e.to_string())
+    }
+
+    #[tokio::test]
+    async fn a_change_that_would_go_on_as_a_get_isnt_done() {
+        use reqwest::Method;
+        for status in [301, 302, 303] {
+            for m in [Method::DELETE, Method::POST, Method::PUT, Method::PATCH] {
+                let (base, seen) = sent_on::server(status, "/new", "{}");
+                let e = send(&base, m.clone()).await.unwrap_err();
+                assert!(e.contains("(127.0.0.1), so it wasn't carried out"), "{status} {m}: {e}");
+                // Sent once, and nothing went on.
+                let seen = seen.lock().unwrap();
+                assert!(seen.len() == 1 && seen[0].ends_with("/old"), "{seen:?}");
+            }
+        }
+        // With 307 and 308 the change itself goes on, and what is only read may always go on.
+        for (status, m) in [(307, Method::DELETE), (308, Method::POST), (302, Method::GET)] {
+            let (base, seen) = sent_on::server(status, "/new", "{}");
+            send(&base, m.clone()).await.unwrap();
+            let seen = seen.lock().unwrap();
+            assert!(seen.len() == 2 && seen[1] == format!("{m} /new"), "{seen:?}");
+        }
+        // To another server never, whatever the status.
+        for status in [301, 302, 303, 307, 308] {
+            let (other, there) = sent_on::server(200, "", "{}");
+            let (base, seen) = sent_on::server(status, &format!("{other}/new"), "{}");
+            assert!(send(&base, Method::POST).await.is_err());
+            assert!(seen.lock().unwrap().len() == 1 && there.lock().unwrap().is_empty());
+        }
     }
 }

@@ -179,16 +179,16 @@ pub fn cache_dir() -> PathBuf {
     gtk::glib::user_cache_dir().join("frigatectrl")
 }
 
-fn path() -> PathBuf {
+pub fn path() -> PathBuf {
     config_dir().join("settings.json")
 }
 
 pub fn load() -> Prefs {
-    std::fs::read(path()).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+    crate::intact::load(&path())
 }
 
 pub fn save(p: &Prefs) {
-    write_json(&path(), p);
+    let _ = write_json(&path(), p);
     set_autostart(p.notify_enabled && p.run_in_background && crate::data::session::configured() && !crate::ntfyctrl::in_use());
 }
 
@@ -214,19 +214,11 @@ pub fn reset_for_logout() {
     });
 }
 
-/// Writes atomically (a temporary file, then a rename), private to this user.
-pub fn write_json<T: Serialize>(path: &std::path::Path, v: &T) {
-    if let Some(d) = path.parent() {
-        let _ = std::fs::create_dir_all(d);
-    }
-    if let Ok(j) = serde_json::to_vec_pretty(v) {
-        let tmp = path.with_extension("tmp");
-        if std::fs::write(&tmp, j).is_ok() {
-            use std::os::unix::fs::PermissionsExt;
-            let _ = std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o600));
-            let _ = std::fs::rename(&tmp, path);
-        }
-    }
+/// Writes in one step, private to this user, and never over a file that couldn't be read (intact.rs).
+/// False: nothing was written.
+#[must_use]
+pub fn write_json<T: Serialize>(path: &std::path::Path, v: &T) -> bool {
+    serde_json::to_vec_pretty(v).is_ok_and(|j| crate::intact::write(path, &j).is_ok())
 }
 
 /// Starts FrigateCtrl hidden at login, so background checks and instant alerts run

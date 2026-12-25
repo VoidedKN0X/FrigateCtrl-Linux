@@ -382,7 +382,7 @@ pub fn switch_row(icon: Option<&str>, title: &str, subtitle: Option<&str>, on: b
     }
     r.connect_active_notify(move |r| {
         // A light tick when flipped, like the system switches (islandToggle).
-        haptic(if r.is_active() { "button-pressed" } else { "button-released" });
+        haptic(if r.is_active() { crate::haptic::ON } else { crate::haptic::OFF });
         f(r.is_active())
     });
     r
@@ -667,18 +667,12 @@ pub fn fmt1(v: f64) -> String {
 
 /// A short haptic tick through feedbackd (the phone's vibration motor), without sound.
 pub fn haptic_tick() {
-    haptic("button-pressed");
+    haptic(crate::haptic::TOUCH);
 }
 
 /// A feedbackd event (button-pressed, button-released), vibration only.
 pub fn haptic(event: &'static str) {
-    use gtk::gio;
-    gio::bus_get(gio::BusType::Session, gio::Cancellable::NONE, move |c| {
-        let Ok(c) = c else { return };
-        let hints: std::collections::HashMap<String, glib::Variant> = [("profile".to_string(), "quiet".to_variant())].into_iter().collect();
-        let args = (crate::app_id(), event, hints, -1i32).to_variant();
-        c.call(Some("org.sigxcpu.Feedback"), "/org/sigxcpu/Feedback", "org.sigxcpu.Feedback", "TriggerFeedback", Some(&args), None, gio::DBusCallFlags::NONE, 1000, gio::Cancellable::NONE, |_| {});
-    });
+    crate::haptic::haptic(crate::app_id(), event);
 }
 
 /// The camera's live and snapshot area: 16:9, rounded, black behind the picture.

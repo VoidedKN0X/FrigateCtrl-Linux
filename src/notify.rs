@@ -31,7 +31,7 @@ const MAX_LOOKBACK: i64 = 6 * 3600;
 /// Overlap with the previous check, so a review item that started just before it isn't missed.
 const OVERLAP: i64 = 300;
 
-#[derive(Default, Serialize, Deserialize)]
+#[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
 struct State {
     /// Seconds of the last successful check (0 = never).
@@ -42,20 +42,26 @@ struct State {
     secret: String,
 }
 
-fn state_path() -> PathBuf {
+pub fn state_path() -> PathBuf {
     prefs::data_dir().join("notify_state.json")
 }
 
+/// What couldn't be written (a full phone): else every check would show the same alerts again.
+static UNWRITTEN: std::sync::Mutex<Option<State>> = std::sync::Mutex::new(None);
+
 fn read_state() -> State {
-    std::fs::read(state_path()).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+    let kept = UNWRITTEN.lock().unwrap().clone();
+    kept.unwrap_or_else(|| crate::intact::load(&state_path()))
 }
 
 fn write_state(s: &State) {
-    prefs::write_json(&state_path(), s);
+    let mut kept = UNWRITTEN.lock().unwrap();
+    *kept = (!prefs::write_json(&state_path(), s)).then(|| s.clone());
 }
 
 /// Which alerts were already shown goes too ("Forgot PIN?").
 pub fn forget_seen() {
+    *UNWRITTEN.lock().unwrap() = None;
     let _ = std::fs::remove_file(state_path());
 }
 

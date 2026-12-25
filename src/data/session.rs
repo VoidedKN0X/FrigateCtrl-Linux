@@ -33,16 +33,17 @@ impl Server {
     }
 }
 
-fn path() -> std::path::PathBuf {
+pub fn path() -> std::path::PathBuf {
     prefs::config_dir().join("server.json")
 }
 
 pub fn server() -> Server {
-    std::fs::read(path()).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+    crate::intact::load(&path())
 }
 
-pub fn save_server(s: &Server) {
-    prefs::write_json(&path(), s);
+/// False: it couldn't be saved.
+pub fn save_server(s: &Server) -> bool {
+    prefs::write_json(&path(), s)
 }
 
 static SEALED: AtomicBool = AtomicBool::new(false);
@@ -226,7 +227,11 @@ pub async fn reseal() -> bool {
 /// on. False: the keyring didn't answer and the lock is still on.
 pub async fn disable_lock() -> bool {
     let _one = ONE.lock().await;
-    if !rewrite(false).await || !lock::disable().await {
+    if !rewrite(false).await {
+        return false;
+    }
+    if !lock::disable().await {
+        let _ = rewrite(seal_wanted()).await;
         return false;
     }
     prefs::update(|p| p.alerts_while_locked = false);
@@ -244,19 +249,26 @@ pub async fn set_alerts_while_locked(on: bool) -> bool {
     ok
 }
 
-/// Saves the server the setup screen just logged in to. False: the login works now, but the keyring
-/// didn't take it yet ([load] tries again).
-pub async fn save_login(base: &str, username: &str, password: &str, token: &str, pin: &str, insecure: bool) -> bool {
+/// Saves the server the setup screen just logged in to. Some(false): the login works now, but the keyring
+/// didn't take it yet ([load] tries again). None: the server can't be saved, so nothing changed (a login
+/// without its server would later go to the one from before).
+pub async fn save_login(base: &str, username: &str, password: &str, token: &str, pin: &str, insecure: bool) -> Option<bool> {
     let _one = ONE.lock().await;
     let s = Server { base_url: base.to_string(), username: username.to_string(), allow_insecure: insecure && !pin.is_empty(), pinned_cert: if insecure { pin.to_string() } else { String::new() }, http_ack: base.to_lowercase().starts_with("http://") };
     // Until both are saved, what the keyring has is another server's.
-    let _ = super::guard::write_private(&stale(), b"1");
+    let had = stale().exists();
+    super::guard::write_private(&stale(), b"1").ok()?;
+    if !save_server(&s) {
+        if !had {
+            let _ = std::fs::remove_file(stale());
+        }
+        return None;
+    }
     UNSAVED.store(true, Ordering::SeqCst);
-    save_server(&s);
     KNOWN.store(true, Ordering::SeqCst);
     SEALED.store(false, Ordering::SeqCst);
     api::api().reload(&s.base_url, username, password, token, if s.allow_insecure { pin } else { "" }, s.http_ack);
-    store_both(password, token).await
+    Some(store_both(password, token).await)
 }
 
 /// The login of this run isn't in the keyring yet.
@@ -283,15 +295,33 @@ pub fn pin_saved_server(fingerprint: &str) {
     let mut s = server();
     s.pinned_cert = fingerprint.to_string();
     s.allow_insecure = true;
-    save_server(&s);
+    // (Not saved: asked again at the next start.)
+    let _ = save_server(&s);
     api::api().set_pin(fingerprint);
 }
 
 pub fn acknowledge_http() {
     let mut s = server();
     s.http_ack = true;
-    save_server(&s);
+    // (Not saved: asked again at the next start.)
+    let _ = save_server(&s);
     api::api().set_http_ok();
+}
+
+/// Logging out, first: the server goes, and the saved login is never used again. False: that isn't on the
+/// disk, so nobody is logged out.
+#[must_use]
+pub async fn let_go() -> bool {
+    let _one = ONE.lock().await;
+    let had = stale().exists();
+    if super::guard::write_private(&stale(), b"1").is_ok() && super::kept_copies::delete(&path()) && (std::fs::remove_file(path()).is_ok() || !path().exists()) {
+        return true;
+    }
+    // Still logged in, then: the saved login is this server's.
+    if !had {
+        let _ = std::fs::remove_file(stale());
+    }
+    false
 }
 
 /// Log out: the server, the login and everything kept from it go. False: something is still there
@@ -344,7 +374,8 @@ mod tests {
     #[tokio::test]
     async fn a_silent_keyring_changes_nothing() {
         let _ = std::fs::remove_dir_all(prefs::config_dir());
-        assert!(save_login("https://nvr.example.org", "alice", "pw", "tok", "", false).await);
+        lock::init();
+        assert_eq!(save_login("https://nvr.example.org", "alice", "pw", "tok", "", false).await, Some(true));
         assert_eq!((item("password"), item("token")), ("pw".into(), "tok".into()));
         // A start with a silent keyring: not logged out, and read when it answers.
         KNOWN.store(false, Ordering::SeqCst);
@@ -397,7 +428,7 @@ mod tests {
         assert_eq!((item("password"), item("token")), ("pw".into(), "tok".into()));
         // Another server while the keyring is silent: the old login is never sent to it.
         silent_keyring(true);
-        assert!(!save_login("https://other.example.org", "bob", "pw2", "tok2", "", false).await && unsaved());
+        assert!(save_login("https://other.example.org", "bob", "pw2", "tok2", "", false).await == Some(false) && unsaved());
         silent_keyring(false);
         assert_eq!(item("password"), "pw");
         UNSAVED.store(false, Ordering::SeqCst); // the app was closed before it could be saved
@@ -407,7 +438,7 @@ mod tests {
         assert_eq!((item("password"), item("token")), (String::new(), String::new()));
         // … and when the app stays open it's saved as soon as the keyring answers.
         silent_keyring(true);
-        assert!(!save_login("https://other.example.org", "bob", "pw2", "tok2", "", false).await);
+        assert_eq!(save_login("https://other.example.org", "bob", "pw2", "tok2", "", false).await, Some(false));
         assert!(!load().await);
         silent_keyring(false);
         assert!(load().await && !unsaved());
@@ -420,6 +451,22 @@ mod tests {
         assert!(load().await);
         assert_eq!((item("password"), item("token")), (String::new(), String::new()));
         assert!(!stale().exists());
+        // A server that can't be saved: nothing changes, and the new login isn't kept for the old server.
+        assert_eq!(save_login("https://nvr.example.org", "alice", "pw", "tok", "", false).await, Some(true));
+        std::fs::rename(path(), prefs::config_dir().join("kept")).unwrap();
+        std::fs::create_dir_all(path().join("in-the-way")).unwrap();
+        assert_eq!(save_login("https://other.example.org", "bob", "pw2", "tok2", "", false).await, None);
+        assert_eq!((item("password"), item("token")), ("pw".into(), "tok".into()));
+        assert_eq!(api::api().login(), ("pw".to_string(), "tok".to_string()));
+        assert!(!stale().exists());
+        // Nor can it be logged out of then.
+        assert!(!let_go().await && !stale().exists());
+        std::fs::remove_dir_all(path()).unwrap();
+        assert!(crate::intact::forget(&prefs::config_dir()));
+        // A damaged file: what can still be read is used, and the file as it was is kept.
+        std::fs::write(path(), r#"{"base_url":"https://nvr.example.org","username":"alice","http_ack":"?"}"#).unwrap();
+        assert_eq!((server().base_url.as_str(), server().http_ack), ("https://nvr.example.org", false));
+        assert!(!crate::intact::complete(&path()));
         let _ = std::fs::remove_dir_all(prefs::config_dir());
     }
 }

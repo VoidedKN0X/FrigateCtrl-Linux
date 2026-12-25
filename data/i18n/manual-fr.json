@@ -75,5 +75,19 @@
 "{n} picture": "{n} photo",
 "{n} pictures": "{n} photos",
 "Frigate forgets this person and deletes their {n} picture.": "Frigate oublie cette personne et supprime sa {n} photo.",
-"Frigate forgets this person and deletes their {n} pictures.": "Frigate oublie cette personne et supprime ses {n} photos."
+"Frigate forgets this person and deletes their {n} pictures.": "Frigate oublie cette personne et supprime ses {n} photos.",
+"Waiting for the keyring": "En attente du trousseau",
+"It isn't clear whether the app lock is on, because its file couldn't be read. This phone's keyring knows, and FrigateCtrl goes on by itself as soon as it answers.": "Impossible de savoir si le verrouillage de l'appli est activé, car son fichier n'a pas pu être lu. Le trousseau de ce téléphone le sait, et FrigateCtrl continue tout seul dès qu'il répond.",
+"Unlocked, but this couldn't be saved. Is this phone's storage full?": "Déverrouillé, mais cela n'a pas pu être enregistré. Le stockage de ce téléphone est-il plein ?",
+"Something saved couldn't be read": "Quelque chose d'enregistré n'a pas pu être lu",
+"What couldn't be read was not deleted.": "Ce qui n'a pas pu être lu n'a pas été supprimé.",
+"OK": "OK",
+"App lock: what it saved was damaged, so the lock is off now. Set a PIN again.": "Verrouillage de l'appli : ses données étaient abîmées, le verrouillage est donc désactivé. Choisissez de nouveau un code PIN.",
+"This couldn't be saved. Is this phone's storage full?": "Cela n'a pas pu être enregistré. Le stockage de ce téléphone est-il plein ?",
+"Couldn't log out, because nothing could be saved. Is this phone's storage full?": "Déconnexion impossible, car rien n'a pu être enregistré. Le stockage de ce téléphone est-il plein ?",
+"You're logged out, but the app lock is still on: this phone's keyring didn't answer.": "Vous êtes déconnecté, mais le verrouillage de l'appli est encore activé : le trousseau de ce téléphone n'a pas répondu.",
+"Your Frigate server: its address may be missing. Log in again if FrigateCtrl asks for it.": "Votre serveur Frigate : son adresse peut manquer. Reconnectez-vous si FrigateCtrl le demande.",
+"Settings: some are back to what they were at the start. Check them, notifications too.": "Paramètres : certains sont revenus à leur valeur de départ. Vérifiez-les, y compris ceux des notifications.",
+"Alerts: which ones were already shown may be gone, so one may come twice.": "Alertes : la liste de celles déjà affichées peut être perdue ; l'une d'elles peut arriver deux fois.",
+"The server sent this change on to another address ({host}), so it wasn't carried out. Check the server address in FrigateCtrl.": "Le serveur a renvoyé cette modification vers une autre adresse ({host}), elle n'a donc pas été effectuée. Vérifiez l'adresse du serveur dans FrigateCtrl."
 }

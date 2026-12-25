@@ -19,6 +19,8 @@ fn rebuild(win: &Window) {
     glib::idle_add_local_once(move || {
         let mut pages: Vec<adw::NavigationPage> = w.nav().navigation_stack().iter::<adw::NavigationPage>().flatten().collect();
         let Some(old) = pages.pop_if(|p| p.tag().as_deref() == Some("settings")) else { return };
+        // (Two pages with one name: the new one could be refused, and the page under this one shows.)
+        old.set_tag(None);
         let at = scroller(old.upcast_ref()).map(|s| s.vadjustment().value());
         let new = page(&w);
         pages.push(new.clone());

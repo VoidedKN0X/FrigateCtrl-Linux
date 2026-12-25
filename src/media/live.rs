@@ -15,6 +15,7 @@ use gtk::{gdk, glib};
 
 use crate::api::{enc, frigate, ws};
 use crate::i18n::{f, t};
+use crate::media::hand::Hand;
 use crate::rt;
 use crate::ui::{img, util};
 
@@ -61,7 +62,9 @@ struct Inner {
     video: gtk::Picture,
     snap: gtk::Picture,
     note: gtk::Box,
-    pipeline: RefCell<Option<gst::Element>>,
+    /// The player; what it's told goes through its Hand (a sound service that hangs may not hold the window), and
+    /// it stops when that goes.
+    pipeline: RefCell<Option<Hand>>,
     bus_watch: RefCell<Option<gst::bus::BusWatchGuard>>,
     feed: RefCell<Option<rt::TaskGuard>>,
     epoch: Cell<u64>,
@@ -222,7 +225,7 @@ impl Live {
     pub fn set_muted(&self, muted: bool) {
         self.0.muted.set(muted);
         if let Some(p) = self.0.pipeline.borrow().as_ref() {
-            p.set_property("mute", muted);
+            p.set_muted(muted);
         }
         self.redraw_note();
         // Unmuting a stream that started without sound: a live stream can't go back to pick the sound
@@ -314,11 +317,7 @@ impl Live {
         self.0.running.set(false);
         self.0.feed.replace(None);
         self.0.bus_watch.replace(None);
-        // Not borrowed while it stops (stopping can call back into the player).
-        let p = self.0.pipeline.borrow_mut().take();
-        if let Some(p) = p {
-            let _ = p.set_state(gst::State::Null);
-        }
+        self.0.pipeline.take();
         self.show_snap(false);
     }
 
@@ -412,8 +411,10 @@ impl Live {
             })
             .ok();
         self.0.bus_watch.replace(watch);
-        let _ = playbin.set_state(gst::State::Playing);
-        self.0.pipeline.replace(Some(playbin));
+        if let Some(hand) = Hand::new(&playbin) {
+            hand.set_state(gst::State::Playing);
+            self.0.pipeline.replace(Some(hand));
+        }
         // The camera's bytes, from the websocket into appsrc (on Tokio).
         let stream = self.0.stream.borrow().clone();
         let w = Rc::downgrade(&self.0);

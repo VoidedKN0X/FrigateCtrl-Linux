@@ -59,6 +59,10 @@ pub async fn run() -> bool {
     if !session::forget().await {
         return false;
     }
+    // (With the copies of files that couldn't be read.)
+    if !(crate::intact::forget(&prefs::config_dir()) & crate::intact::forget(&prefs::data_dir())) {
+        return false;
+    }
     prefs::reset_for_logout();
     crate::notify::forget_seen();
     let _ = tokio::task::spawn_blocking(|| crate::data::clips::cleanup(true)).await;
@@ -66,6 +70,7 @@ pub async fn run() -> bool {
     if !lock::disable().await {
         return false;
     }
+    lock::forget();
     test_kill("unlocked");
     cancel();
     true
