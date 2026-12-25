@@ -450,6 +450,8 @@ pub fn player_page(e: &frigate::Export) -> adw::NavigationPage {
     });
     let p2 = player.clone();
     page.connect_hidden(move |_| p2.pause());
+    let p2 = player.clone();
+    crate::ui::covered::watch(&page, move || p2.pause(), || {});
     if let Some(w) = Window::current() {
         let (p3, pg) = (player.clone(), page.downgrade());
         w.nav().connect_popped(move |_, popped| {

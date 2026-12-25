@@ -9,6 +9,7 @@ pub mod history;
 pub mod home;
 pub mod img;
 pub mod cover;
+pub mod covered;
 pub mod lock;
 pub mod motion;
 pub mod notifications;

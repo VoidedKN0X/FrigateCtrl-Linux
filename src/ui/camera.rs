@@ -417,15 +417,22 @@ pub fn page(win: &Window, camera: &str) -> adw::NavigationPage {
             connect_socket(&s2);
         }
     });
-    // Locking ends talk too.
-    let s2 = Rc::downgrade(&s);
-    live.widget().connect_unmap(move |_| {
-        if let Some(s) = s2.upgrade() {
-            if crate::ui::lock::is_locked() {
+    // Out of sight (the lock, another app on top, the screen off): the same; the socket comes back with the page.
+    let (s2, s3) = (Rc::downgrade(&s), Rc::downgrade(&s));
+    crate::ui::covered::watch(
+        &page,
+        move || {
+            if let Some(s) = s2.upgrade() {
                 s.stop_talk();
+                s.socket.replace(None);
             }
-        }
-    });
+        },
+        move || {
+            if let Some(s) = s3.upgrade().filter(|s| s.socket.borrow().is_none()) {
+                connect_socket(&s);
+            }
+        },
+    );
     // ---- the camera's details, then the right stream ----
     let s2 = s.clone();
     rt::spawn_local(async move {

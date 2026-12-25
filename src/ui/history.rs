@@ -1027,6 +1027,16 @@ pub fn page(win: &Window, camera: &str, start_at: Option<f64>) -> adw::Navigatio
     let h2 = h.clone();
     page.connect_hidden(move |_| h2.player.pause());
     let h2 = Rc::downgrade(&h);
+    crate::ui::covered::watch(
+        &page,
+        move || {
+            if let Some(h) = h2.upgrade() {
+                h.player.pause();
+            }
+        },
+        || {},
+    );
+    let h2 = Rc::downgrade(&h);
     content.connect_unmap(move |_| {
         if let Some(h) = h2.upgrade() {
             h.player.pause();

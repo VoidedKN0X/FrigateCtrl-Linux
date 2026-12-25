@@ -185,6 +185,21 @@ impl Live {
                 }
             }
         });
+        // Another app on top, or the screen off: the page stays mapped, and nobody sees the stream.
+        let (w, w2) = (Rc::downgrade(&live.0), Rc::downgrade(&live.0));
+        crate::ui::covered::watch(
+            &live.0.root,
+            move || {
+                if let Some(i) = w.upgrade() {
+                    Live(i).stop();
+                }
+            },
+            move || {
+                if let Some(i) = w2.upgrade() {
+                    Live(i).start();
+                }
+            },
+        );
         live
     }
 
