@@ -4,6 +4,10 @@ What changed in each release of FrigateCtrl for Linux, newest first. Every relea
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.FrigateCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.19 (2026-12-25)
+
+Live view kept streaming from your server while FrigateCtrl was locked or behind another app. It now stops at once and starts again after you unlock or come back. Talking to a camera and playing recordings stop then too; those two we could not try with a real camera yet.
+
 ## v1.0.18 (2026-12-24)
 
 the app lock now covers everything of FrigateCtrl, open dialogs included. After unlocking, what was open is still there.

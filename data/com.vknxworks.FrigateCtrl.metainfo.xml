@@ -87,6 +87,12 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.19" date="2026-12-25">
+      <description>
+        <p>Live view kept streaming from your server while FrigateCtrl was locked or behind another app. It now stops at once and starts again after you unlock or come back. Talking to a camera and playing recordings stop then too; those two we could not try with a real camera yet.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/FrigateCtrl-Linux/releases/tag/v1.0.19</url>
+    </release>
     <release version="1.0.18" date="2026-12-24">
       <description>
         <p>The app lock now covers everything of FrigateCtrl, open dialogs included. After unlocking, what was open is still there.</p>
