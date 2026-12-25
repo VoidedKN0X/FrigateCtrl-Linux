@@ -4,6 +4,10 @@ What changed in each release of FrigateCtrl for Linux, newest first. Every relea
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.FrigateCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.20 (2026-12-25)
+
+A damaged settings, server or lock file is now kept under another name and you are told once; it used to be treated as empty. If the lock can't be read, the app asks for the lock first. After turning the app lock on or off you see the settings again; the page before them could show instead. Logging out says so when nothing could be saved, and you stay signed in. A sound service that doesn't answer no longer freezes the app while you watch a camera. The PIN keys stay where they are when a message appears. The phone gives a short vibration on PIN keys, tabs and switches, as in the Android app.
+
 ## v1.0.19 (2026-12-25)
 
 Live view kept streaming from your server while FrigateCtrl was locked or behind another app. It now stops at once and starts again after you unlock or come back. Talking to a camera and playing recordings stop then too; those two we could not try with a real camera yet.
