@@ -187,16 +187,23 @@ pub fn load() -> Prefs {
     crate::intact::load(&path())
 }
 
-pub fn save(p: &Prefs) {
-    let _ = write_json(&path(), p);
+/// False: it couldn't be saved, which is said (saved.rs).
+pub fn save(p: &Prefs) -> bool {
+    let ok = crate::saved::json(p, |b| crate::intact::write(&path(), b));
     set_autostart(p.notify_enabled && p.run_in_background && crate::data::session::configured() && !crate::ntfyctrl::in_use());
+    ok
 }
 
 pub fn update(f: impl FnOnce(&mut Prefs)) -> Prefs {
+    change(f).0
+}
+
+/// As [update], and whether it was saved.
+pub fn change(f: impl FnOnce(&mut Prefs)) -> (Prefs, bool) {
     let mut p = load();
     f(&mut p);
-    save(&p);
-    p
+    let ok = save(&p);
+    (p, ok)
 }
 
 /// Logging out: settings stay, but notifications go off and everything about the server goes.

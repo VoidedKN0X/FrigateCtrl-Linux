@@ -15,10 +15,15 @@ use crate::ui::window::Window;
 /// The page anew, where it was scrolled to. In one go: a page that goes and one that comes at the same time
 /// left the page before it on the screen.
 fn rebuild(win: &Window) {
+    rebuild_top(win, "settings", page);
+}
+
+/// Builds the page on top again, where it is, if it is the one named [tag].
+pub fn rebuild_top(win: &Window, tag: &'static str, page: fn(&Window) -> adw::NavigationPage) {
     let w = win.clone();
     glib::idle_add_local_once(move || {
         let mut pages: Vec<adw::NavigationPage> = w.nav().navigation_stack().iter::<adw::NavigationPage>().flatten().collect();
-        let Some(old) = pages.pop_if(|p| p.tag().as_deref() == Some("settings")) else { return };
+        let Some(old) = pages.pop_if(|p| p.tag().as_deref() == Some(tag)) else { return };
         // (Two pages with one name: the new one could be refused, and the page under this one shows.)
         old.set_tag(None);
         let at = scroller(old.upcast_ref()).map(|s| s.vadjustment().value());
@@ -27,7 +32,30 @@ fn rebuild(win: &Window) {
         w.nav().replace(&pages);
         crate::ui::release::removed(&old);
         if let (Some(at), Some(s)) = (at, scroller(new.upcast_ref())) {
-            glib::timeout_add_local_once(std::time::Duration::from_millis(60), move || s.vadjustment().set_value(at));
+            glib::timeout_add_local_once(std::time::Duration::from_millis(60), move || {
+                let a = s.vadjustment();
+                a.set_value(at);
+                if a.value() + 1.0 >= at {
+                    return;
+                }
+                // Rows that come from the server are still missing: there again once they make the page long enough.
+                let (id, was) = (std::rc::Rc::new(std::cell::RefCell::new(None::<glib::SignalHandlerId>)), a.value());
+                let id2 = id.clone();
+                let h = a.connect_changed(move |a| {
+                    let moved = (a.value() - was).abs() > 1.0;
+                    if !moved && a.upper() - a.page_size() + 1.0 < at {
+                        return;
+                    }
+                    if let Some(h) = id2.take() {
+                        a.disconnect(h);
+                    }
+                    if !moved {
+                        let a = a.clone();
+                        glib::idle_add_local_once(move || a.set_value(at));
+                    }
+                });
+                id.replace(Some(h));
+            });
         }
     });
 }
@@ -268,10 +296,12 @@ fn ask_restore(changes: Vec<(&'static str, backup::V, backup::V)>) {
     util::confirm(t("Replace these settings?"), Some(&lines.join("\n")), t("Replace"), false, move || {
         let mut p = prefs::load();
         backup::apply(&mut p, &changes);
-        prefs::save(&p);
+        let ok = prefs::save(&p);
         // The background check follows the interval that may have changed.
         crate::notify::schedule();
-        util::toast(t("Settings replaced"));
+        if ok {
+            util::toast(t("Settings replaced"));
+        }
         if let Some(w) = Window::current() {
             w.refresh_all();
         }

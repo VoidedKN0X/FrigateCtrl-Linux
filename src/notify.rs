@@ -438,11 +438,15 @@ pub fn snooze(camera: String, review: String, secret_in: String) {
         return;
     }
     let until = prefs::now_s() + prefs::SNOOZE_S;
-    prefs::update(|p| {
+    let (_, saved) = prefs::change(|p| {
         let now = prefs::now_s();
         p.snoozed.retain(|_, u| *u > now);
         p.snoozed.insert(camera.clone(), until);
     });
+    if !saved {
+        note(&notification_id(&review), t("This couldn't be saved. Is this phone's storage full?"));
+        return;
+    }
     withdraw(&review);
     note(&format!("snooze-{camera}"), &f("No notifications from {a0} for an hour", &[("a0", &session::pretty(&camera) as &dyn std::fmt::Display)]));
 }

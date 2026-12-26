@@ -243,8 +243,9 @@ pub async fn disable_lock() -> bool {
 pub async fn set_alerts_while_locked(on: bool) -> bool {
     let _one = ONE.lock().await;
     let ok = rewrite(lock::enabled() && !on).await;
-    if ok {
-        prefs::update(|p| p.alerts_while_locked = on);
+    // (Not saved, which is said: the login goes back to what the setting still says.)
+    if ok && !prefs::change(|p| p.alerts_while_locked = on).1 {
+        let _ = rewrite(seal_wanted()).await;
     }
     ok
 }
@@ -295,16 +296,16 @@ pub fn pin_saved_server(fingerprint: &str) {
     let mut s = server();
     s.pinned_cert = fingerprint.to_string();
     s.allow_insecure = true;
-    // (Not saved: asked again at the next start.)
-    let _ = save_server(&s);
+    // (Not saved: said, and asked again at the next start.)
+    crate::saved::json(&s, |b| crate::intact::write(&path(), b));
     api::api().set_pin(fingerprint);
 }
 
 pub fn acknowledge_http() {
     let mut s = server();
     s.http_ack = true;
-    // (Not saved: asked again at the next start.)
-    let _ = save_server(&s);
+    // (Not saved: said, and asked again at the next start.)
+    crate::saved::json(&s, |b| crate::intact::write(&path(), b));
     api::api().set_http_ok();
 }
 
@@ -418,6 +419,9 @@ mod tests {
         assert_eq!(item("lock-pepper"), "");
         with(|k| k.items.insert("lock-pepper".into(), pepper));
         assert_eq!(lock::unlock_with_pin("135792").await, lock::PinResult::Ok);
+        // "Alerts while locked": the login follows it.
+        assert!(set_alerts_while_locked(true).await && !sealed() && item("password") == "pw" && prefs::load().alerts_while_locked);
+        assert!(set_alerts_while_locked(false).await && sealed() && lock::is_sealed(&item("token")));
         // The keyring reads but takes no changes: the lock stays on, the login stays readable.
         with(|k| k.read_only = true);
         assert!(!disable_lock().await && lock::enabled());
@@ -462,6 +466,13 @@ mod tests {
         // Nor can it be logged out of then.
         assert!(!let_go().await && !stale().exists());
         std::fs::remove_dir_all(path()).unwrap();
+        // "Alerts while locked" that can't be saved: the login stays as the setting still says. (The link leads to a
+        // place where nobody can write, root neither.)
+        assert!(lock::set_up("135792").await && reseal().await && sealed());
+        std::fs::remove_file(prefs::path()).unwrap();
+        std::os::unix::fs::symlink("/proc/none/settings.json", prefs::path()).unwrap();
+        assert!(set_alerts_while_locked(true).await && sealed() && lock::is_sealed(&item("password")) && lock::is_sealed(&item("token")));
+        assert!(disable_lock().await);
         assert!(crate::intact::forget(&prefs::config_dir()));
         // A damaged file: what can still be read is used, and the file as it was is kept.
         std::fs::write(path(), r#"{"base_url":"https://nvr.example.org","username":"alice","http_ack":"?"}"#).unwrap();

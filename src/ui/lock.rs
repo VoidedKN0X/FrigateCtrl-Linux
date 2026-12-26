@@ -181,6 +181,7 @@ fn unlocked(win: &Window) {
     if lock::take_unsaved() {
         util::toast(t("Unlocked, but this couldn't be saved. Is this phone's storage full?"));
     }
+    crate::saved::later();
     crate::ui::window::tell_unreadable(win.widget());
     // A certificate that changed while locked: ask now.
     win.watch();

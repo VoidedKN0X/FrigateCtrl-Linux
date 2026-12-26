@@ -15,13 +15,7 @@ use crate::ui::util;
 use crate::ui::window::Window;
 
 fn rebuild(win: &Window) {
-    let w = win.clone();
-    glib::idle_add_local_once(move || {
-        if w.nav().visible_page().and_then(|p| p.tag()).as_deref() == Some("notifications") {
-            w.pop();
-            w.nav().push(&page(&w));
-        }
-    });
+    crate::ui::settings::rebuild_top(win, "notifications", page);
 }
 
 fn footer(text: &str) -> gtk::Label {

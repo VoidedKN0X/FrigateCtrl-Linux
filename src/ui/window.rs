@@ -135,6 +135,7 @@ impl Window {
     pub fn present(&self) {
         crate::ui::lock::before_showing(self);
         self.0.win.present();
+        crate::saved::later();
     }
     pub fn widget(&self) -> &adw::ApplicationWindow {
         &self.0.win
@@ -237,6 +238,14 @@ impl Window {
         }
         self.0.nav.replace(&[util::bare_page("FrigateCtrl", &util::spinner())]);
         let this = self.clone();
+        crate::saved::on_failure(move || {
+            let now = this.widget().is_visible() && !crate::ui::lock::is_locked();
+            if now {
+                this.toast(t("This couldn't be saved. Is this phone's storage full?"));
+            }
+            now
+        });
+        let this = self.clone();
         crate::notify::on_checked(move || this.refresh_all());
         let this = self.clone();
         rt::spawn_local(async move {
@@ -256,6 +265,7 @@ impl Window {
             // (Locked: unlocking goes on from here.)
             if !crate::ui::lock::is_locked() {
                 tell_unreadable(this.widget());
+                crate::saved::later();
                 this.after_unlock();
             }
         });
