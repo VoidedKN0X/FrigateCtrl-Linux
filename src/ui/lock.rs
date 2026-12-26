@@ -471,6 +471,7 @@ fn lock_screen(win: &Window) -> gtk::Widget {
                 let r = rt::run(async move { lock::unlock_with_pin(&pin).await }).await;
                 pad.busy.set(false);
                 match r {
+                    lock::PinResult::Ok if !is_locked() => {} // The finger was first.
                     lock::PinResult::Ok => unlocked(&w),
                     lock::PinResult::Unavailable => {
                         pad.clear();
@@ -511,17 +512,23 @@ fn lock_screen(win: &Window) -> gtk::Widget {
     pad.finger.set_visible(can_bio);
     let offer: Rc<dyn Fn()> = {
         let (p, w) = (Rc::downgrade(&pad), win.clone());
+        // (Not "busy": the PIN can be typed while the reader waits.)
+        let asked = Rc::new(Cell::new(false));
         Rc::new(move || {
             let Some(pad) = p.upgrade() else { return };
-            if pad.busy.get() || !lock::bio_enabled() || lock::pin_required() {
+            if pad.busy.get() || asked.get() || !lock::bio_enabled() || lock::pin_required() {
                 return;
             }
-            pad.busy.set(true);
+            asked.set(true);
+            let asked = asked.clone();
             pad.say(t("Use fingerprint"), false);
             let w = w.clone();
             rt::spawn_local(async move {
-                let ok = lock::verify_fingerprint().await && rt::run(lock::unlock_with_bio()).await;
-                pad.busy.set(false);
+                let ok = lock::verify_fingerprint_while(is_locked).await && rt::run(lock::unlock_with_bio()).await;
+                asked.set(false);
+                if !is_locked() {
+                    return; // The PIN was first.
+                }
                 if ok {
                     unlocked(&w);
                 } else if !lock::bio_enabled() {
@@ -601,13 +608,19 @@ pub enum PinRequest {
     Enable,
     Change,
     Disable,
+    /// Before a finger can open the app: only who knows the PIN decides that.
+    Fingerprint,
 }
 
 pub fn request(win: &Window, req: PinRequest, done: impl Fn(bool) + 'static) {
+    if (req == PinRequest::Enable) == lock::enabled() && req != PinRequest::Change {
+        return done(false);
+    }
     let (title, intro) = match req {
         PinRequest::Enable => (t("Choose an app PIN"), f("At least {a0} digits, different from your phone's PIN. If you forget it, the only way back in is to log out and log in again.", &[("a0", &lock::PIN_MIN as &dyn std::fmt::Display)])),
         PinRequest::Change => (t("Change app PIN"), f("At least {a0} digits, different from your phone's PIN.", &[("a0", &lock::PIN_MIN as &dyn std::fmt::Display)])),
         PinRequest::Disable => (t("Turn off app lock"), t("Enter your app PIN to turn the lock off.").to_string()),
+        PinRequest::Fingerprint => (t("Unlock with fingerprint"), String::new()),
     };
     let pad = Pad::new(title);
     // 0: current PIN, 1: new PIN, 2: new PIN again.
@@ -620,7 +633,7 @@ pub fn request(win: &Window, req: PinRequest, done: impl Fn(bool) + 'static) {
         Rc::new(move |pad: &Pad| {
             let s = step.get();
             pad.say(if s == 0 { t("Enter your current PIN") } else if s == 1 { intro.as_str() } else { t("Enter the same PIN again") }, false);
-            pad.confirm.set_label(if s == 2 || (s == 0 && req == PinRequest::Disable) { t("Done") } else { t("Next") });
+            pad.confirm.set_label(if s == 2 || (s == 0 && req != PinRequest::Change) { t("Done") } else { t("Next") });
         })
     };
     pad.keep_room(&[intro.as_str(), t("Too easy to guess. Try a less obvious PIN."), t("The PINs didn't match. Start again."), t("Couldn't save the PIN. Try again.")]);
@@ -636,12 +649,24 @@ pub fn request(win: &Window, req: PinRequest, done: impl Fn(bool) + 'static) {
             }
         })));
     }
+    let at = lock::locks();
+    // Cancelled while the PIN was checked: nothing is turned on or off any more. Once it is being saved, Cancel waits.
+    let (left, saving) = (Rc::new(Cell::new(false)), Rc::new(Cell::new(false)));
     let finish: Rc<dyn Fn(String)> = {
-        let (w, p, done) = (win.clone(), Rc::downgrade(&pad), done.clone());
+        let (w, p, done, saving) = (win.clone(), Rc::downgrade(&pad), done.clone(), saving.clone());
         Rc::new(move |pin: String| {
             let Some(pad) = p.upgrade() else { return };
+            if req == PinRequest::Fingerprint {
+                // The app locked meanwhile: the lock stays, and nothing is turned on.
+                let still = !is_locked() && lock::locks() == at;
+                if still {
+                    hide_layer(&w);
+                }
+                return done(still);
+            }
             pad.busy.set(true);
-            let (w, done) = (w.clone(), done.clone());
+            saving.set(true);
+            let (w, done, saving) = (w.clone(), done.clone(), saving.clone());
             rt::spawn_local(async move {
                 let ok = rt::run(async move {
                     match req {
@@ -657,10 +682,12 @@ pub fn request(win: &Window, req: PinRequest, done: impl Fn(bool) + 'static) {
                             // The login goes back to keyring-only protection.
                             session::disable_lock().await
                         }
+                        PinRequest::Fingerprint => true,
                     }
                 })
                 .await;
                 pad.busy.set(false);
+                saving.set(false);
                 if !ok {
                     pad.clear();
                     pad.say(if req == PinRequest::Disable { t("This phone's keyring didn't answer, so nothing was changed. Try again.") } else { t("Couldn't save the PIN. Try again.") }, true);
@@ -678,7 +705,7 @@ pub fn request(win: &Window, req: PinRequest, done: impl Fn(bool) + 'static) {
         })
     };
     let next: Rc<dyn Fn(&str)> = {
-        let (p, step, first, prompt) = (Rc::downgrade(&pad), step.clone(), first.clone(), prompt.clone());
+        let (p, step, first, prompt, left) = (Rc::downgrade(&pad), step.clone(), first.clone(), prompt.clone(), left.clone());
         Rc::new(move |pin: &str| {
             let Some(pad) = p.upgrade() else { return };
             if pad.busy.get() || pin.len() < lock::PIN_MIN {
@@ -688,14 +715,17 @@ pub fn request(win: &Window, req: PinRequest, done: impl Fn(bool) + 'static) {
                 0 => {
                     pad.busy.set(true);
                     let entered = pin.to_string();
-                    let (p2, step, prompt, finish) = (pad.clone(), step.clone(), prompt.clone(), finish.clone());
+                    let (p2, step, prompt, finish, left) = (pad.clone(), step.clone(), prompt.clone(), finish.clone(), left.clone());
                     rt::spawn_local(async move {
                         let e = entered.clone();
                         let r = rt::run(async move { lock::unlock_with_pin(&e).await }).await;
                         p2.busy.set(false);
                         p2.clear();
+                        if left.get() {
+                            return;
+                        }
                         if r == lock::PinResult::Ok {
-                            if req == PinRequest::Disable {
+                            if req != PinRequest::Change {
                                 finish(entered);
                             } else {
                                 step.set(1);
@@ -751,6 +781,10 @@ pub fn request(win: &Window, req: PinRequest, done: impl Fn(bool) + 'static) {
     let cancel = util::button(t("Cancel"), &["flat"]);
     let (w, d) = (win.clone(), done.clone());
     cancel.connect_clicked(move |_| {
+        if saving.get() {
+            return;
+        }
+        left.set(true);
         hide_layer(&w);
         d(false);
     });

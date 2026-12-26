@@ -1,4 +1,5 @@
 {
+"Touch the fingerprint sensor": "Touchez le capteur d'empreintes",
 "What this phone kept to check your PIN with is gone, so no PIN can be checked. Your PIN isn't wrong. \"Forgot PIN?\" starts over.": "Ce que ce téléphone gardait pour vérifier votre code a disparu : aucun code ne peut plus être vérifié. Votre code n'est pas faux. « Code PIN oublié ? » permet de recommencer.",
 "This phone's keyring isn't answering, so your saved login can't be read. It's still there; FrigateCtrl keeps trying.": "Le trousseau de clés de ce téléphone ne répond pas, votre connexion enregistrée ne peut donc pas être lue. Elle est toujours là ; FrigateCtrl continue d'essayer.",
 "This phone's keyring didn't answer, so nothing was changed. Try again.": "Le trousseau de clés de ce téléphone n'a pas répondu, rien n'a donc été modifié. Réessayez.",

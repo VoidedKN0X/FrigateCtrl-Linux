@@ -15,7 +15,7 @@
 
 use std::num::NonZeroU32;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering::SeqCst};
 use std::sync::{LazyLock, Mutex};
 
 use base64::Engine;
@@ -36,6 +36,13 @@ const MAX_TRIES: u32 = 5;
 const PIN_EVERY_S: f64 = 72.0 * 3600.0;
 
 static KEY: Mutex<Option<Vec<u8>>> = Mutex::new(None);
+/// How often the app was locked: a request from before that has ended.
+static LOCKS: AtomicU32 = AtomicU32::new(0);
+
+pub fn locks() -> u32 {
+    LOCKS.load(SeqCst)
+}
+
 /// The keyring knows of the lock (see [reconcile]).
 static MARKED: AtomicBool = AtomicBool::new(false);
 /// The PIN was right, but that couldn't be written down (a full phone).
@@ -390,6 +397,7 @@ pub async fn unlock_with_bio() -> bool {
 
 /// Wipes the vault key from memory: the app is locked.
 pub fn close() {
+    LOCKS.fetch_add(1, SeqCst);
     if let Some(mut k) = KEY.lock().unwrap().take() {
         guard::wipe(&mut k);
     }
@@ -444,7 +452,24 @@ pub fn lockout_remaining() -> f64 {
 
 /// Fingerprint check through fprintd (net.reactivated.Fprint), when the phone has a reader and a
 /// finger enrolled. True on a match.
-pub async fn verify_fingerprint() -> bool {
+///
+/// It ends, and the reader is free again, as soon as [wanted] says no: the PIN opened the app.
+pub async fn verify_fingerprint_while(wanted: impl Fn() -> bool) -> bool {
+    verify_until(async {
+        while wanted() {
+            gtk::glib::timeout_future(std::time::Duration::from_millis(200)).await;
+        }
+    })
+    .await
+}
+
+/// The same for a request made when the app had been locked `at` times: it ends when the lock comes on, and the reader is
+/// free again.
+pub async fn verify_fingerprint_since(at: u32) -> bool {
+    verify_fingerprint_while(|| locks() == at).await && locks() == at
+}
+
+async fn verify_until(left: impl std::future::Future<Output = ()>) -> bool {
     use gtk::gio;
     let Ok(conn) = gio::bus_get_future(gio::BusType::System).await else { return false };
     let Ok(dev) = conn.call_future(Some("net.reactivated.Fprint"), "/net/reactivated/Fprint/Manager", "net.reactivated.Fprint.Manager", "GetDefaultDevice", None, None, gio::DBusCallFlags::NONE, 5000).await else {
@@ -468,7 +493,7 @@ pub async fn verify_fingerprint() -> bool {
     });
     let started = conn.call_future(Some("net.reactivated.Fprint"), &path, iface, "VerifyStart", Some(&("any",).into()), None, gio::DBusCallFlags::NONE, 5000).await.is_ok();
     let ok = if started {
-        match futures_util::future::select(Box::pin(rx.recv()), Box::pin(gtk::glib::timeout_future_seconds(30))).await {
+        match futures_util::future::select(Box::pin(rx.recv()), Box::pin(futures_util::future::select(Box::pin(gtk::glib::timeout_future_seconds(30)), Box::pin(left)))).await {
             futures_util::future::Either::Left((r, _)) => r.unwrap_or(false),
             futures_util::future::Either::Right(_) => false,
         }

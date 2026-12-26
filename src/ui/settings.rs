@@ -88,22 +88,37 @@ pub fn page(win: &Window) -> adw::NavigationPage {
         g.add(&util::nav_row(Some("dialog-password-symbolic"), t("Change app PIN"), Some(&f("At least {a0} digits, separate from your phone's PIN", &[("a0", &lock::PIN_MIN as &dyn std::fmt::Display)])), move || {
             crate::ui::lock::request(&w, PinRequest::Change, |_| {});
         }));
-        let fp = util::switch_row(Some("frigate-fingerprint-symbolic"), t("Unlock with fingerprint"), Some(t("Only strong biometrics such as your fingerprint, checked by the phone's secure hardware. The PIN is still needed after a restart and every 72 hours.")), lock::bio_enabled(), |on| {
+        let w = win.clone();
+        let fp = util::switch_row(Some("frigate-fingerprint-symbolic"), t("Unlock with fingerprint"), Some(t("Only strong biometrics such as your fingerprint, checked by the phone's secure hardware. The PIN is still needed after a restart and every 72 hours.")), lock::bio_enabled(), move |on| {
             if on == lock::bio_enabled() {
                 return;
             }
-            rt::spawn_local(async move {
-                if on {
-                    let ok = lock::verify_fingerprint().await && rt::run(lock::enable_bio()).await;
-                    if !ok {
+            if !on {
+                rt::spawn_local(async move {
+                    rt::run(lock::disable_bio()).await;
+                    if let Some(w) = Window::current() {
+                        rebuild(&w);
+                    }
+                });
+                return;
+            }
+            // The PIN first: only who knows it decides that a finger opens the app.
+            let w2 = w.clone();
+            crate::ui::lock::request(&w, PinRequest::Fingerprint, move |right| {
+                if !right {
+                    return rebuild(&w2);
+                }
+                let at = lock::locks();
+                util::toast(t("Touch the fingerprint sensor"));
+                rt::spawn_local(async move {
+                    let ok = lock::verify_fingerprint_since(at).await && rt::run(lock::enable_bio()).await;
+                    if !ok && lock::locks() == at {
                         util::toast(t("Couldn't set up fingerprint unlock"));
                     }
-                } else {
-                    rt::run(lock::disable_bio()).await;
-                }
-                if let Some(w) = Window::current() {
-                    rebuild(&w);
-                }
+                    if let Some(w) = Window::current() {
+                        rebuild(&w);
+                    }
+                });
             });
         });
         let fp2 = fp.clone();
