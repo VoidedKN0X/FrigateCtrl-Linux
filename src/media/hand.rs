@@ -14,10 +14,9 @@ use super::place::{Jump, Place};
 
 type Job = Box<dyn FnOnce(&gst::Element) + Send>;
 
-/// For how long a seek waits for the one before it, until the player starts again at the new place.
-const SEEK_WAIT: Duration = Duration::from_secs(2);
-/// The same when it comes from a server, which may just be slow.
-const SEEK_WAIT_AFAR: Duration = Duration::from_secs(5);
+/// For how long a seek waits for the one before it, until the player starts again at the new place. (4.7 s were
+/// measured in a 4K film with few whole pictures, where nothing was wrong: twice that.)
+const SEEK_WAIT: Duration = Duration::from_secs(if cfg!(test) { 2 } else { 10 });
 /// For how long the film may take when it was opened again for a seek; then something is wrong with it.
 const OPEN_WAIT: Duration = Duration::from_secs(if cfg!(test) { 3 } else { 10 });
 
@@ -103,7 +102,7 @@ impl Shared {
             if let Some(k) = todo.seek.as_mut().filter(|k| first.is_none_or(|turn| k.turn < turn)) {
                 let waited = k.waits.get_or_insert_with(Instant::now).elapsed();
                 if busy && at.told.is_some() {
-                    if waited >= at.patience {
+                    if waited >= SEEK_WAIT {
                         return Next::Again(todo.seek.take().unwrap());
                     }
                 } else if busy {
@@ -144,8 +143,6 @@ struct At {
     told: Option<Instant>,
     /// Until then the player may still say the position from before.
     jump: Option<Jump>,
-    /// [`SEEK_WAIT`] or [`SEEK_WAIT_AFAR`].
-    patience: Duration,
 }
 
 impl At {
@@ -164,8 +161,6 @@ impl At {
     fn seek(&mut self, pb: &gst::Element, k: Seek) {
         let went = pb.seek(k.rate, gst::SeekFlags::FLUSH | k.how, gst::SeekType::Set, gst::ClockTime::from_mseconds(k.ms as u64), gst::SeekType::None, gst::ClockTime::NONE);
         if went.is_ok() {
-            let afar = pb.find_property("uri").is_some() && pb.property::<Option<String>>("uri").is_some_and(|u| !u.starts_with("file:"));
-            self.patience = if afar { SEEK_WAIT_AFAR } else { SEEK_WAIT };
             (self.told, self.jump) = (Some(Instant::now()), Some(k.jump));
         }
     }

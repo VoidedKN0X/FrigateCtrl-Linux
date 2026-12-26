@@ -54,6 +54,8 @@ impl Player {
             }
         })?;
         playbin.set_property("video-sink", &sink);
+        // Every source: a recording comes in pieces, each fetched by one of its own.
+        playbin.downcast_ref::<gst::Bin>()?.connect_deep_element_added(|_, _, el| crate::direct::source(el));
         let flags = 0x1 | if with_audio { 0x2 } else { 0 } | 0x10 | 0x200 | 0x400;
         playbin.set_property_from_str("flags", &flags.to_string());
         let p = Player(Rc::new(Inner { hand: Hand::new(&playbin)?, playbin: playbin.clone(), _watch: RefCell::new(None), cb: RefCell::new(Callbacks::default()), pending: Cell::new(None), rate: Cell::new(1.0), want_play: Cell::new(false), loaded: Cell::new(false) }));

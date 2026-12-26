@@ -4,6 +4,7 @@
 mod plain;
 mod api;
 mod data;
+mod direct;
 mod haptic;
 mod i18n;
 mod intact;
@@ -49,6 +50,8 @@ pub fn test_env_os(name: &str) -> Option<std::ffi::OsString> {
 }
 
 fn main() -> glib::ExitCode {
+    // Before any thread is there.
+    direct::keep();
     tracing_subscriber::fmt()
         .with_env_filter(tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "warn".into()))
         .init();
