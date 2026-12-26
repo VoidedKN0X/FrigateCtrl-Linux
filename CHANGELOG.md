@@ -4,6 +4,10 @@ What changed in each release of FrigateCtrl for Linux, newest first. Every relea
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.FrigateCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.23 (2026-12-26)
+
+With fingerprint unlock on, you can type your PIN while FrigateCtrl waits for your finger. Before, the number keys did nothing for up to 30 seconds. Turning on fingerprint unlock asks for your PIN first. Tried on the phone with a stand-in server and a stand-in reader, not with a real finger: the PIN while waiting for a finger, a wrong PIN, Cancel, and the update from 1.0.22 with a PIN.
+
 ## v1.0.22 (2026-12-26)
 
 With a proxy set on the phone (http_proxy), recordings didn't play and showed "Playback error": the app hands them to its player through an address on the phone itself, and that went to the proxy too. Seen on a phone with 1.0.21; in this version a recording plays, pauses and jumps with the same setting. Exports and previews are played the same way, but weren't tried with a proxy. A jump in a recording now gets up to 10 seconds, instead of 5, before the player starts again at the new place, so a slow server isn't taken for a stuck one (not tried with a slow server). Tried with a stand-in server and made-up recordings, not with a real Frigate.
