@@ -4,6 +4,10 @@ What changed in each release of FrigateCtrl for Linux, newest first. Every relea
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.FrigateCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.24 (2026-12-26)
+
+After a tap on a switch in Notifications, such as "Alerts while locked", that page could disappear and the start page showed instead; now the page stays, at the same place. FrigateCtrl now says so when something can't be saved, for example because the phone's storage is full: a setting, settings read from a file, or "Snooze 1 h" on a notification. With a full phone, your login could stay readable without the PIN although "Alerts while locked" said Off, until the next unlock (found by reading the code); now that switch goes back when it can't be saved, and your login stays encrypted the way the switch says. Tried on a Fairphone 6 with a stand-in Frigate server and a made-up login.
+
 ## v1.0.23 (2026-12-26)
 
 With fingerprint unlock on, you can type your PIN while FrigateCtrl waits for your finger. Before, the number keys did nothing for up to 30 seconds. Turning on fingerprint unlock asks for your PIN first. Tried on the phone with a stand-in server and a stand-in reader, not with a real finger: the PIN while waiting for a finger, a wrong PIN, Cancel, and the update from 1.0.22 with a PIN.
