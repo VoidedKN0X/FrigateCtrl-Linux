@@ -4,6 +4,10 @@ What changed in each release of FrigateCtrl for Linux, newest first. Every relea
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.FrigateCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.22 (2026-12-26)
+
+With a proxy set on the phone (http_proxy), recordings didn't play and showed "Playback error": the app hands them to its player through an address on the phone itself, and that went to the proxy too. Seen on a phone with 1.0.21; in this version a recording plays, pauses and jumps with the same setting. Exports and previews are played the same way, but weren't tried with a proxy. A jump in a recording now gets up to 10 seconds, instead of 5, before the player starts again at the new place, so a slow server isn't taken for a stuck one (not tried with a slow server). Tried with a stand-in server and made-up recordings, not with a real Frigate.
+
 ## v1.0.21 (2026-12-25)
 
 Two jumps close together in a recording no longer stop it. In 1.0.20 one tap on the timeline while a recording plays could be enough: the picture then stood still for good. In 1.0.19 two quick taps on "-10s" could hang the whole app. Jumps now go one after the other, and of those that wait only the newest is done. Tried on a phone with a made-up recording, three starts: a tap on the timeline, a quick double "-10s", dragging the timeline, and leaving the page during a jump. It played on each time, and also after opening the page again (two starts). Not tried with a real Frigate server.
