@@ -41,6 +41,7 @@ pub fn view(win: &Window) -> gtk::Widget {
     let draw: Rc<dyn Fn()> = {
         let (body, state, group, win, title, sub, redraw) = (body.clone(), state.clone(), group.clone(), win.clone(), title.clone(), sub.clone(), redraw.clone());
         Rc::new(move || {
+            crate::ui::util::let_go(&body);
             while let Some(c) = body.first_child() {
                 body.remove(&c);
             }

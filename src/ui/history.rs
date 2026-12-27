@@ -342,17 +342,32 @@ impl Hist {
         export_dialog(self, a, b);
     }
 
-    fn mark_reviewed(self: &Rc<Self>, ids: Vec<String>, reviewed: bool) {
+    fn mark_reviewed(self: &Rc<Self>, ids: Vec<String>, reviewed: bool, back: impl Fn() + 'static) {
         if ids.is_empty() {
             return;
         }
+        let mut changed = vec![];
         for r in self.reviews.borrow_mut().iter_mut() {
-            if ids.contains(&r.id) {
+            if ids.contains(&r.id) && r.reviewed != reviewed {
                 r.reviewed = reviewed;
+                changed.push(r.id.clone());
             }
         }
         self.redraw_data();
-        util::act(None, async move { frigate::set_reviewed(ids, reviewed).await }, |_| {});
+        let me = Rc::downgrade(self);
+        rt::spawn_local(async move {
+            let Err(e) = rt::run(async move { frigate::set_reviewed(ids, reviewed).await }).await else { return };
+            util::toast(&util::err_text(&e));
+            // As it was: Frigate didn't take it.
+            let Some(me) = me.upgrade() else { return };
+            for r in me.reviews.borrow_mut().iter_mut() {
+                if changed.contains(&r.id) {
+                    r.reviewed = !reviewed;
+                }
+            }
+            me.redraw_data();
+            back();
+        });
     }
 
     fn redraw_data(&self) {
@@ -1089,21 +1104,20 @@ fn events_sheet(h: &Rc<Hist>) {
     d.set_content_height(640);
     let col = util::vbox(8);
     util::margins(&col, 0, 0, 12);
-    let head = util::hbox(8);
-    head.set_margin_start(20);
-    head.set_margin_end(12);
-    let hl = util::vbox(2);
-    hl.set_hexpand(true);
     let sub = util::label("", &["caption", "dim-label"]);
-    hl.append(&sub);
-    head.append(&hl);
+    // With large text the button goes under the count instead of past the edge.
+    let head = adw::WrapBox::builder().child_spacing(8).line_spacing(4).justify(adw::JustifyMode::Fill).margin_start(20).margin_end(12).build();
+    sub.set_hexpand(true);
+    head.append(&sub);
     let mark_all = util::icon_text_button("frigate-done-all-symbolic", t("Mark all"), &["flat", "accent"]);
     head.append(&mark_all);
     col.append(&head);
     let filter = Rc::new(Cell::new(0u8));
     let chips_box = util::hbox(8);
     chips_box.set_margin_start(20);
-    col.append(&chips_box);
+    chips_box.set_margin_end(20);
+    let chips = gtk::ScrolledWindow::builder().vscrollbar_policy(gtk::PolicyType::Never).hscrollbar_policy(gtk::PolicyType::External).propagate_natural_height(true).child(&chips_box).build();
+    col.append(&chips);
     let list = gtk::ListBox::new();
     list.set_selection_mode(gtk::SelectionMode::None);
     list.add_css_class("events-list");
@@ -1168,7 +1182,8 @@ fn events_sheet(h: &Rc<Hist>) {
     let (h2, dr) = (h.clone(), draw.clone());
     mark_all.connect_clicked(move |_| {
         let ids: Vec<String> = h2.reviews.borrow().iter().filter(|r| !r.reviewed).map(|r| r.id.clone()).collect();
-        h2.mark_reviewed(ids, true);
+        let again = dr.clone();
+        h2.mark_reviewed(ids, true, move || again());
         dr();
     });
     draw();
@@ -1177,6 +1192,16 @@ fn events_sheet(h: &Rc<Hist>) {
     tv.set_content(Some(&col));
     d.set_child(Some(&tv));
     util::present(&d);
+}
+
+/// Draws the list again, when it's still there.
+fn redraw_later(redraw: &Rc<RefCell<Option<Rc<dyn Fn()>>>>) -> impl Fn() + 'static {
+    let redraw = Rc::downgrade(redraw);
+    move || {
+        if let Some(f) = redraw.upgrade().and_then(|r| r.borrow().clone()) {
+            f();
+        }
+    }
 }
 
 fn event_row(h: &Rc<Hist>, r: &frigate::Review, d: &adw::Dialog, redraw: Rc<RefCell<Option<Rc<dyn Fn()>>>>) -> gtk::Widget {
@@ -1231,7 +1256,7 @@ fn event_row(h: &Rc<Hist>, r: &frigate::Review, d: &adw::Dialog, redraw: Rc<RefC
             let start = r2.start - h2.preroll;
             match what {
                 0 => {
-                    h2.mark_reviewed(vec![r2.id.clone()], !r2.reviewed);
+                    h2.mark_reviewed(vec![r2.id.clone()], !r2.reviewed, redraw_later(&rd));
                     if let Some(f) = { let c = rd.borrow().clone(); c } {
                         f();
                     }
@@ -1254,12 +1279,18 @@ fn event_row(h: &Rc<Hist>, r: &frigate::Review, d: &adw::Dialog, redraw: Rc<RefC
     util::clickable(&col, move || {
         d2.close();
         if !r2.reviewed {
-            h2.mark_reviewed(vec![r2.id.clone()], true);
+            h2.mark_reviewed(vec![r2.id.clone()], true, || {});
         }
         h2.seek_to(r2.start - h2.preroll, true);
     });
     let swipe = gtk::GestureDrag::new();
     swipe.set_propagation_phase(gtk::PropagationPhase::Capture);
+    // A touch that was taken away (the lock page, another window) ends the drag too, but no finger was lifted there.
+    let cancelled = Rc::new(Cell::new(false));
+    let c = cancelled.clone();
+    swipe.connect_drag_begin(move |_, _, _| c.set(false));
+    let c = cancelled.clone();
+    swipe.connect_cancel(move |_, _| c.set(true));
     let (h2, r2, rw) = (h.clone(), r.clone(), row.downgrade());
     swipe.connect_drag_update(move |g, dx, dy| {
         if dx > 12.0 && dx.abs() > dy.abs() * 1.5 {
@@ -1276,15 +1307,18 @@ fn event_row(h: &Rc<Hist>, r: &frigate::Review, d: &adw::Dialog, redraw: Rc<RefC
             r.set_margin_start(0);
             r.remove_css_class("swiping");
         }
-        if dx > 100.0 {
-            h2.mark_reviewed(vec![r2.id.clone()], !r2.reviewed);
+        if dx > 100.0 && !cancelled.get() {
+            h2.mark_reviewed(vec![r2.id.clone()], !r2.reviewed, redraw_later(&redraw));
             if let Some(f) = { let c = redraw.borrow().clone(); c } {
                 f();
             }
         }
     });
-    row.add_controller(swipe);
-    row.upcast()
+    // The row moves with the finger; measured from the row itself, only half of the way would count.
+    let still = util::vbox(0);
+    still.append(&row);
+    still.add_controller(swipe);
+    still.upcast()
 }
 
 /// Name and speed of a new server export.

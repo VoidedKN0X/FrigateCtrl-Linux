@@ -44,7 +44,7 @@ pub fn known(s: &str) -> Option<&'static str> {
         Some(t("The server's name wasn't found"))
     } else if has(&["timed out", "deadline has elapsed", "timeout"]) {
         Some(t("The server didn't answer"))
-    } else if has(&["connection reset", "broken pipe", "connection closed before", "unexpected eof", "unexpected end of file", "incompletemessage", "connection aborted"]) {
+    } else if has(&["connection reset", "broken pipe", "connection closed before", "unexpected eof", "unexpected end of file", "incompletemessage", "close_notify", "connection aborted"]) {
         Some(t("The connection was interrupted"))
     } else if has(&["network is unreachable", "network unreachable", "network is down"]) {
         Some(t("No network connection"))
@@ -126,6 +126,7 @@ mod tests {
         assert_eq!(cause("error sending request: operation timed out"), "The server didn't answer");
         assert_eq!(cause("deadline has elapsed"), "The server didn't answer");
         assert_eq!(cause("connection closed before message completed"), "The connection was interrupted");
+        assert_eq!(cause("peer closed connection without sending TLS close_notify: https://docs.rs/rustls/latest/rustls/manual/_03_howto/index.html#unexpected-eof"), "The connection was interrupted");
         // Unknown: only what a programmer reads goes.
         assert_eq!(cause("Is a directory (os error 21)"), "Is a directory");
         assert_eq!(cause("error decoding response body for url (https://nas.example.org/x)"), "error decoding response body");

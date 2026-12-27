@@ -22,6 +22,7 @@ pub mod ratio;
 pub mod frametest;
 pub mod blurbar;
 pub mod release;
+pub mod says;
 pub mod settings;
 pub mod setup;
 #[cfg(feature = "testhooks")]

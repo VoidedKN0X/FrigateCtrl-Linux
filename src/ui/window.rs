@@ -152,25 +152,18 @@ impl Window {
     }
     /// Shows a toast, above the floating tab bar when the tabs show (Android's snackbar sits over
     /// the bottom bar).
-    fn show_toast(&self, toast: adw::Toast) {
+    fn lift_toasts(&self) {
         let tabs = self.0.nav.visible_page().and_then(|p| p.tag()).is_some_and(|t| t == "home");
         if tabs {
             self.0.toasts.add_css_class("above-bar");
         } else {
             self.0.toasts.remove_css_class("above-bar");
         }
-        self.0.toasts.add_toast(toast);
     }
     pub fn toast(&self, text: &str) {
-        // A long text wraps instead of being cut off at the edge of the message.
-        let t = adw::Toast::new("");
-        // Fewer characters a line when the text is large, or the message is measured wider than the
-        // screen, too low for its lines, and the first and last line are cut off.
-        let chars = (30.0 * 98304.0 / gtk::Settings::default().map_or(98304, |s| s.gtk_xft_dpi()).max(98304) as f64) as i32;
-        let label = gtk::Label::builder().label(text).wrap(text.chars().count() as i32 > chars).wrap_mode(gtk::pango::WrapMode::WordChar).max_width_chars(chars).justify(gtk::Justification::Center).build();
-        t.set_custom_title(Some(&label));
-        t.set_timeout(4);
-        self.show_toast(t);
+        self.lift_toasts();
+        let text = text.to_string();
+        crate::ui::says::say(&self.0.win, &self.0.toasts, move || message(&text));
     }
     pub fn set_tabs(&self, s: Option<adw::ViewStack>) {
         self.0.tabs.replace(s);
@@ -490,4 +483,17 @@ pub fn tell_unreadable(win: &impl IsA<gtk::Widget>) {
         (crate::notify::state_path(), t("Alerts: which ones were already shown may be gone, so one may come twice.")),
         (lock::lost_file(), t("App lock: what it saved was damaged, so the lock is off now. Set a PIN again.")),
     ]);
+}
+
+/// A message: long text on several lines, never wider than the screen.
+fn message(text: &str) -> adw::Toast {
+    // A long text wraps instead of being cut off at the edge of the message.
+    let t = adw::Toast::new("");
+    // Fewer characters a line when the text is large, or the message is measured wider than the
+    // screen, too low for its lines, and the first and last line are cut off.
+    let chars = (30.0 * 98304.0 / gtk::Settings::default().map_or(98304, |s| s.gtk_xft_dpi()).max(98304) as f64) as i32;
+    let label = gtk::Label::builder().label(text).wrap(text.chars().count() as i32 > chars).wrap_mode(gtk::pango::WrapMode::WordChar).max_width_chars(chars).justify(gtk::Justification::Center).build();
+    t.set_custom_title(Some(&label));
+    t.set_timeout(4);
+    t
 }

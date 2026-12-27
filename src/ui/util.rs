@@ -304,7 +304,11 @@ pub fn confirm(heading: &str, body: Option<&str>, answer: &str, destructive: boo
     d
 }
 
+/// Shows a sheet; a message shows on it while it's open.
 pub fn present(d: &impl IsA<adw::Dialog>) {
+    if !d.is::<adw::AlertDialog>() {
+        crate::ui::says::says(d.upcast_ref());
+    }
     if let Some(w) = Window::current() {
         d.present(Some(w.widget()));
     }
@@ -472,7 +476,7 @@ fn wrap_values(r: &adw::ComboRow) {
 
 /// A row showing the current choice; picking another calls `f` with its position.
 pub fn choice_row(icon: Option<&str>, title: &str, options: &[&str], selected: u32, f: impl Fn(u32) + 'static) -> adw::ComboRow {
-    let r = adw::ComboRow::builder().title(glib::markup_escape_text(title)).model(&gtk::StringList::new(options)).selected(selected).build();
+    let r = adw::ComboRow::builder().title(title).use_markup(false).model(&gtk::StringList::new(options)).selected(selected).build();
     wrap_values(&r);
     if let Some(i) = icon {
         r.add_prefix(&row_tile(i));
@@ -774,5 +778,13 @@ pub fn on_screen(w: &impl IsA<gtk::Widget>, f: impl Fn(bool) + 'static) {
     w.connect_unmap(move |w| u(w));
     if w.is_mapped() {
         mapped(w);
+    }
+}
+
+/// Before a part is built again: without this GTK gives the focus of a tapped button that goes to the first button of
+/// the page, and the page jumps there.
+pub fn let_go(part: &impl IsA<gtk::Widget>) {
+    if let Some(root) = part.root().filter(|r| r.focus().is_some_and(|w| w.is_ancestor(part))) {
+        root.set_focus(None::<&gtk::Widget>);
     }
 }

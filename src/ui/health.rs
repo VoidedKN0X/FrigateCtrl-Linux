@@ -165,6 +165,7 @@ fn meter(label: &str, percent: Option<f64>, detail: Option<String>) -> Option<gt
 }
 
 fn draw(h: &Rc<Health>) {
+    util::let_go(&h.body);
     while let Some(c) = h.body.first_child() {
         h.body.remove(&c);
     }

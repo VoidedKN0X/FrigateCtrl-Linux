@@ -114,6 +114,7 @@ fn poll(tab: &Rc<Tab>) {
 }
 
 fn draw(tab: &Rc<Tab>) {
+    util::let_go(&tab.body);
     while let Some(c) = tab.body.first_child() {
         tab.body.remove(&c);
     }
