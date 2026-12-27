@@ -84,7 +84,7 @@ pub fn view(win: &Window) -> gtk::Widget {
                     el.set_xalign(0.5);
                     el.set_justify(gtk::Justification::Center);
                     b.append(&el);
-                    let r = util::button(t("Retry"), &["suggested-action", "big-button"]);
+                    let r = util::retry();
                     let rd = redraw.clone();
                     r.connect_clicked(move |_| {
                         if let Some(f) = { let c = rd.borrow().clone(); c } {

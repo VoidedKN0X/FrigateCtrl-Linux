@@ -1,4 +1,7 @@
 {
+"Can't log in to Frigate": "Connexion à Frigate impossible",
+"Your server refused the saved password, so no alerts arrive. Open FrigateCtrl to log in again.": "Votre serveur a refusé le mot de passe enregistré, aucune alerte n'arrive donc. Ouvrez FrigateCtrl pour vous reconnecter.",
+"This sign-in can't be read any more. Sign in again.": "Cette connexion ne peut plus être lue. Reconnectez-vous.",
 "Touch the fingerprint sensor": "Touchez le capteur d'empreintes",
 " · ": " · ",
 "Black": "Noir",

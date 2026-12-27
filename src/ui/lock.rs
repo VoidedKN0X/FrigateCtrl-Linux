@@ -9,6 +9,7 @@ use adw::prelude::*;
 use gtk::glib;
 
 pub use crate::data::away::expect_return;
+use crate::data::fprint::{self, Answer};
 use crate::data::{away, lock, prefs, session};
 use crate::i18n::{f, t};
 use crate::rt;
@@ -53,21 +54,11 @@ pub fn left_app() {
 }
 
 pub fn returned(win: &Window) {
-    let was_away = away::must_lock(Some(0));
     let exp = expired();
     away::here();
     if !is_locked() && exp {
         lock_now(win);
-    } else if is_locked() && was_away && cover::shown(win.widget()) {
-        // Offer the fingerprint again on every return.
-        if let Some(f) = OFFER.with(|o| o.borrow().clone()) {
-            f();
-        }
     }
-}
-
-thread_local! {
-    static OFFER: RefCell<Option<Rc<dyn Fn()>>> = const { RefCell::new(None) };
 }
 
 /// Locks: the vault key is wiped, a sealed sign-in becomes unreadable, the lock screen shows.
@@ -171,7 +162,6 @@ pub fn show(win: &Window) {
 
 fn hide_layer(win: &Window) {
     cover::hide(win.widget());
-    OFFER.with(|o| o.replace(None));
 }
 
 /// The vault is open (PIN or fingerprint): read a sealed sign-in again and show the app.
@@ -397,7 +387,7 @@ impl Pad {
     /// or changes. (Only the page of a stack that shows is seen or read aloud; its size is that of the largest.)
     fn keep_room(&self, texts: &[&str]) {
         for x in texts {
-            let l = gtk::Label::builder().label(*x).wrap(true).justify(gtk::Justification::Center).max_width_chars(34).accessible_role(gtk::AccessibleRole::Presentation).build();
+            let l = gtk::Label::builder().label(*x).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).justify(gtk::Justification::Center).max_width_chars(34).accessible_role(gtk::AccessibleRole::Presentation).build();
             l.update_state(&[gtk::accessible::State::Hidden(true)]);
             self.room.add_child(&l);
         }
@@ -473,7 +463,14 @@ fn lock_screen(win: &Window) -> gtk::Widget {
                 pad.busy.set(false);
                 match r {
                     lock::PinResult::Ok if !is_locked() => {} // The finger was first.
-                    lock::PinResult::Ok => unlocked(&w),
+                    lock::PinResult::Ok => {
+                        unlocked(&w);
+                        if lock::bio_enabled() && lock::known_fingers().is_empty() {
+                            if let Some(f) = fprint::fingers().await {
+                                lock::note_fingers(&f);
+                            }
+                        }
+                    }
                     lock::PinResult::Unavailable => {
                         pad.clear();
                         pad.say(t("Can't read the keyring. Unlock it and try again."), true);
@@ -508,45 +505,47 @@ fn lock_screen(win: &Window) -> gtk::Widget {
     }
     pad.on_confirm.replace(Some(submit));
     pad.confirm.set_label(t("Done"));
-    // Fingerprint unlock, offered straight away and on every return.
-    let can_bio = lock::bio_enabled() && !pin_due;
+    // Fingerprint unlock, asked on every lock and every return, while this page shows in the window in front.
+    let can_bio = lock::bio_enabled() && !pin_due && !lock::known_fingers().is_empty();
     pad.finger.set_visible(can_bio);
-    let offer: Rc<dyn Fn()> = {
-        let (p, w) = (Rc::downgrade(&pad), win.clone());
-        // (Not "busy": the PIN can be typed while the reader waits.)
-        let asked = Rc::new(Cell::new(false));
-        Rc::new(move || {
-            let Some(pad) = p.upgrade() else { return };
-            if pad.busy.get() || asked.get() || !lock::bio_enabled() || lock::pin_required() {
-                return;
-            }
-            asked.set(true);
-            let asked = asked.clone();
-            pad.say(t("Use fingerprint"), false);
-            let w = w.clone();
-            rt::spawn_local(async move {
-                let ok = lock::verify_fingerprint_while(is_locked).await && rt::run(lock::unlock_with_bio()).await;
-                asked.set(false);
-                if !is_locked() {
-                    return; // The PIN was first.
-                }
-                if ok {
-                    unlocked(&w);
-                } else if !lock::bio_enabled() {
-                    pad.say(t("A fingerprint was added or removed. Unlock with your PIN, then turn fingerprint unlock on again."), true);
-                } else {
-                    pad.say(t("Couldn't unlock with your fingerprint. Use your PIN."), true);
-                }
-            });
-        })
-    };
-    {
-        let offer = offer.clone();
-        pad.finger.connect_clicked(move |_| offer());
-    }
     if can_bio {
-        OFFER.with(|o| o.replace(Some(offer.clone())));
-        glib::idle_add_local_once(move || offer());
+        let (p, p2, w, normal) = (Rc::downgrade(&pad), Rc::downgrade(&pad), win.clone(), normal.clone());
+        let ask = fprint::offer(&pad.root, fprint::Page {
+            fingers: Box::new(|| Some(lock::known_fingers()).filter(|_| lock::bio_enabled() && !lock::pin_required() && lock::lockout_remaining() == 0.0)),
+            asking: Box::new(move |on| {
+                let Some(pad) = p.upgrade() else { return };
+                if on {
+                    pad.say(t("Use fingerprint"), false);
+                } else if pad.message.text() == t("Use fingerprint") {
+                    pad.say(&normal(), false);
+                }
+            }),
+            answer: Box::new(move |a| {
+                let (p, w) = (p2.clone(), w.clone());
+                rt::spawn_local(async move {
+                    if a == Answer::Busy {
+                        return;
+                    }
+                    let ok = a == Answer::Match && is_locked() && rt::run(lock::unlock_with_bio()).await;
+                    if a == Answer::Changed {
+                        rt::run(lock::disable_bio()).await;
+                    }
+                    let Some(pad) = p.upgrade() else { return };
+                    if !is_locked() || !pad.root.is_mapped() {
+                        return; // The PIN was first.
+                    }
+                    if ok {
+                        unlocked(&w);
+                    } else if !lock::bio_enabled() {
+                        pad.finger.set_visible(false);
+                        pad.say(t("A fingerprint was added or removed. Unlock with your PIN, then turn fingerprint unlock on again."), true);
+                    } else {
+                        pad.say(t("Couldn't unlock with your fingerprint. Use your PIN."), true);
+                    }
+                });
+            }),
+        });
+        pad.finger.connect_clicked(move |_| ask());
     }
     let forgot = util::button(t("Forgot PIN?"), &["flat", "dim-label"]);
     let w = win.clone();
@@ -611,6 +610,13 @@ pub enum PinRequest {
     Disable,
     /// Before a finger can open the app: only who knows the PIN decides that.
     Fingerprint,
+}
+
+/// True while the page that shows now stays in front: a question to the reader belongs to that page, and ends with it.
+pub fn page_stays(win: &Window) -> impl Fn() -> bool + 'static {
+    let nav = win.nav().clone();
+    let page = nav.visible_page();
+    move || nav.visible_page() == page
 }
 
 pub fn request(win: &Window, req: PinRequest, done: impl Fn(bool) + 'static) {
@@ -681,7 +687,7 @@ pub fn request(win: &Window, req: PinRequest, done: impl Fn(bool) + 'static) {
                         PinRequest::Change => lock::change_pin(&pin).await,
                         PinRequest::Disable => {
                             // The login goes back to keyring-only protection.
-                            session::disable_lock().await
+                            session::disable_lock(at).await
                         }
                         PinRequest::Fingerprint => true,
                     }
@@ -689,6 +695,10 @@ pub fn request(win: &Window, req: PinRequest, done: impl Fn(bool) + 'static) {
                 .await;
                 pad.busy.set(false);
                 saving.set(false);
+                if !ok && req == PinRequest::Disable && lock::locks() != at {
+                    // Locked meanwhile: the lock stays, and its page took this one's place.
+                    return done(false);
+                }
                 if !ok {
                     pad.clear();
                     pad.say(if req == PinRequest::Disable { t("This phone's keyring didn't answer, so nothing was changed. Try again.") } else { t("Couldn't save the PIN. Try again.") }, true);
@@ -706,7 +716,7 @@ pub fn request(win: &Window, req: PinRequest, done: impl Fn(bool) + 'static) {
         })
     };
     let next: Rc<dyn Fn(&str)> = {
-        let (p, step, first, prompt, left) = (Rc::downgrade(&pad), step.clone(), first.clone(), prompt.clone(), left.clone());
+        let (p, step, first, prompt, left, done) = (Rc::downgrade(&pad), step.clone(), first.clone(), prompt.clone(), left.clone(), done.clone());
         Rc::new(move |pin: &str| {
             let Some(pad) = p.upgrade() else { return };
             if pad.busy.get() || pin.len() < lock::PIN_MIN {
@@ -716,14 +726,29 @@ pub fn request(win: &Window, req: PinRequest, done: impl Fn(bool) + 'static) {
                 0 => {
                     pad.busy.set(true);
                     let entered = pin.to_string();
-                    let (p2, step, prompt, finish, left) = (pad.clone(), step.clone(), prompt.clone(), finish.clone(), left.clone());
+                    let (p2, step, prompt, finish, left, done) = (pad.clone(), step.clone(), prompt.clone(), finish.clone(), left.clone(), done.clone());
                     rt::spawn_local(async move {
                         let e = entered.clone();
-                        let r = rt::run(async move { lock::unlock_with_pin(&e).await }).await;
+                        let r = rt::run(async move { lock::confirm_with_pin(&e, at).await }).await;
                         p2.busy.set(false);
                         p2.clear();
                         if left.get() {
                             return;
+                        }
+                        if r == lock::PinResult::Locked {
+                            // The lock's page took this one's place.
+                            return done(false);
+                        }
+                        // Test hook: CTRL_TEST_LOCK_AFTER_PIN=1 locks in the turn of the main loop that comes after this check.
+                        #[cfg(feature = "testhooks")]
+                        if std::env::var("CTRL_TEST_LOCK_AFTER_PIN").is_ok() {
+                            glib::idle_add_local_full(glib::Priority::HIGH, move || {
+                                println!("TEST locks after the check");
+                                if let Some(w) = Window::current() {
+                                    lock_now(&w);
+                                }
+                                glib::ControlFlow::Break
+                            });
                         }
                         if r == lock::PinResult::Ok {
                             if req != PinRequest::Change {

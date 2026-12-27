@@ -22,9 +22,15 @@ pub struct Server {
     pub pinned_cert: String,
     /// The person confirmed their http:// address is unencrypted.
     pub http_ack: bool,
+    /// A random number of this login, new with each: what refused.rs knows it by (the password is only in the keyring).
+    pub login_id: String,
 }
 
 impl Server {
+    /// (Logins from before 1.0.25 have no number.)
+    pub fn mark(&self) -> String {
+        format!("login {}", self.login_id)
+    }
     pub fn is_http(&self) -> bool {
         self.base_url.to_lowercase().starts_with("http://")
     }
@@ -82,6 +88,13 @@ static UNSAVED: AtomicBool = AtomicBool::new(false);
 /// again ([load]) until it answers.
 pub fn silent() -> bool {
     configured() && !KNOWN.load(Ordering::SeqCst)
+}
+
+/// The saved login (or a half of it) is there, but the lock's key doesn't open it: only a new one helps.
+static DAMAGED: AtomicBool = AtomicBool::new(false);
+
+pub fn damaged() -> bool {
+    DAMAGED.load(Ordering::SeqCst)
 }
 
 /// Exists while what the keyring has is not this server's login: a log-out or a new login the
@@ -151,6 +164,7 @@ pub async fn load() -> bool {
         SEALED.store(false, Ordering::SeqCst);
         return store_both("", "").await;
     }
+    let (at, was_open) = (lock::locks(), lock::is_open());
     let password = read(PASSWORD).await;
     let token = if password == Err(Unread::Keyring) { password.clone() } else { read(TOKEN).await };
     if token == Err(Unread::Keyring) {
@@ -161,6 +175,8 @@ pub async fn load() -> bool {
     }
     SEALED.store([&password, &token].iter().any(|r| !matches!(r, Ok((_, false)))), Ordering::SeqCst);
     KNOWN.store(true, Ordering::SeqCst);
+    // (Locked meanwhile: then it's only not to be read now.)
+    DAMAGED.store([&password, &token].iter().any(|r| r.is_err()) && was_open && lock::is_open() && lock::locks() == at, Ordering::SeqCst);
     let text = |r: Result<(String, bool), Unread>| r.map(|x| x.0).unwrap_or_default();
     into_client(&text(password), &text(token));
     true
@@ -225,12 +241,13 @@ pub async fn reseal() -> bool {
 /// Turning the app lock off (while unlocked): the login is saved without the lock's key, then that
 /// goes. "Alerts while locked" starts from the most secure again the next time the lock is turned
 /// on. False: the keyring didn't answer and the lock is still on.
-pub async fn disable_lock() -> bool {
+/// Asked for when the app had been locked `at` times: when the lock came on meanwhile, it stays on.
+pub async fn disable_lock(at: u32) -> bool {
     let _one = ONE.lock().await;
-    if !rewrite(false).await {
+    if lock::locks() != at || !rewrite(false).await {
         return false;
     }
-    if !lock::disable().await {
+    if !lock::disable_since(at).await {
         let _ = rewrite(seal_wanted()).await;
         return false;
     }
@@ -255,7 +272,7 @@ pub async fn set_alerts_while_locked(on: bool) -> bool {
 /// without its server would later go to the one from before).
 pub async fn save_login(base: &str, username: &str, password: &str, token: &str, pin: &str, insecure: bool) -> Option<bool> {
     let _one = ONE.lock().await;
-    let s = Server { base_url: base.to_string(), username: username.to_string(), allow_insecure: insecure && !pin.is_empty(), pinned_cert: if insecure { pin.to_string() } else { String::new() }, http_ack: base.to_lowercase().starts_with("http://") };
+    let s = Server { base_url: base.to_string(), username: username.to_string(), allow_insecure: insecure && !pin.is_empty(), pinned_cert: if insecure { pin.to_string() } else { String::new() }, http_ack: base.to_lowercase().starts_with("http://"), login_id: gtk::glib::uuid_string_random().to_string() };
     // Until both are saved, what the keyring has is another server's.
     let had = stale().exists();
     super::guard::write_private(&stale(), b"1").ok()?;
@@ -265,8 +282,10 @@ pub async fn save_login(base: &str, username: &str, password: &str, token: &str,
         }
         return None;
     }
+    crate::refused::forget(api::SIGN_IN);
     UNSAVED.store(true, Ordering::SeqCst);
     KNOWN.store(true, Ordering::SeqCst);
+    DAMAGED.store(false, Ordering::SeqCst);
     SEALED.store(false, Ordering::SeqCst);
     api::api().reload(&s.base_url, username, password, token, if s.allow_insecure { pin } else { "" }, s.http_ack);
     Some(store_both(password, token).await)
@@ -337,6 +356,7 @@ pub async fn forget() -> bool {
     }
     if gone || noted {
         let _ = std::fs::remove_file(path());
+        crate::refused::forget(api::SIGN_IN);
     }
     if gone {
         let _ = std::fs::remove_file(stale());
@@ -400,7 +420,7 @@ mod tests {
         let sealed_items = (item("password"), item("token"));
         assert!(lock::is_sealed(&sealed_items.0) && lock::is_sealed(&sealed_items.1));
         silent_keyring(true);
-        assert!(!disable_lock().await && lock::enabled());
+        assert!(!disable_lock(lock::locks()).await && lock::enabled());
         assert!(!set_alerts_while_locked(true).await && !prefs::load().alerts_while_locked);
         lock::close();
         for _ in 0..7 {
@@ -424,11 +444,11 @@ mod tests {
         assert!(set_alerts_while_locked(false).await && sealed() && lock::is_sealed(&item("token")));
         // The keyring reads but takes no changes: the lock stays on, the login stays readable.
         with(|k| k.read_only = true);
-        assert!(!disable_lock().await && lock::enabled());
+        assert!(!disable_lock(lock::locks()).await && lock::enabled());
         with(|k| k.read_only = false);
         assert!(load().await);
         assert_eq!(api::api().login(), ("pw".to_string(), "tok".to_string()));
-        assert!(disable_lock().await && !lock::enabled());
+        assert!(disable_lock(lock::locks()).await && !lock::enabled());
         assert_eq!((item("password"), item("token")), ("pw".into(), "tok".into()));
         // Another server while the keyring is silent: the old login is never sent to it.
         silent_keyring(true);
@@ -472,7 +492,7 @@ mod tests {
         std::fs::remove_file(prefs::path()).unwrap();
         std::os::unix::fs::symlink("/proc/none/settings.json", prefs::path()).unwrap();
         assert!(set_alerts_while_locked(true).await && sealed() && lock::is_sealed(&item("password")) && lock::is_sealed(&item("token")));
-        assert!(disable_lock().await);
+        assert!(disable_lock(lock::locks()).await);
         assert!(crate::intact::forget(&prefs::config_dir()));
         // A damaged file: what can still be read is used, and the file as it was is kept.
         std::fs::write(path(), r#"{"base_url":"https://nvr.example.org","username":"alice","http_ack":"?"}"#).unwrap();

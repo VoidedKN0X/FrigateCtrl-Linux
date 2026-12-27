@@ -268,7 +268,7 @@ fn draw(ex: &Rc<Ex>) {
         let b = util::vbox(12);
         b.set_margin_top(24);
         b.append(&util::label(&e, &["dim-label"]));
-        let r = util::button(t("Retry"), &["suggested-action", "big-button"]);
+        let r = util::retry();
         let e2 = ex.clone();
         r.connect_clicked(move |_| load(&e2, false));
         b.append(&r);

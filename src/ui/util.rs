@@ -12,6 +12,32 @@ use crate::i18n::t;
 use crate::rt;
 use crate::ui::window::Window;
 
+/// Whether a "⋮" menu inside `w` is open. A list that is made anew takes the open menu with it.
+fn menu_open(w: &gtk::Widget) -> bool {
+    if let Some(b) = w.downcast_ref::<gtk::MenuButton>() {
+        return b.is_active() && b.is_mapped();
+    }
+    let mut c = w.first_child();
+    while let Some(x) = c {
+        if menu_open(&x) {
+            return true;
+        }
+        c = x.next_sibling();
+    }
+    false
+}
+
+/// Before `w`'s cards are made anew by themselves: waits until no finger is down and no menu in it is open.
+pub async fn at_rest(w: &impl IsA<gtk::Widget>) {
+    loop {
+        rt::not_mid_tap().await;
+        if !menu_open(w.upcast_ref()) {
+            return;
+        }
+        glib::timeout_future(std::time::Duration::from_millis(300)).await;
+    }
+}
+
 /// An error in words: what the server said, or why it couldn't be reached.
 pub fn err_text(e: &anyhow::Error) -> String {
     if let Some(a) = e.downcast_ref::<crate::api::ApiError>() {
@@ -63,9 +89,17 @@ pub fn margins(w: &impl IsA<gtk::Widget>, top: i32, side: i32, bottom: i32) {
 
 pub fn button(text: &str, classes: &[&str]) -> gtk::Button {
     let b = gtk::Button::with_label(text);
+    super::fit::button(&b);
     for c in classes {
         b.add_css_class(c);
     }
+    b
+}
+
+/// "Retry": also a password that was refused goes out once more.
+pub fn retry() -> gtk::Button {
+    let b = button(t("Retry"), &["suggested-action", "big-button"]);
+    b.connect_clicked(|_| crate::refused::start_anew());
     b
 }
 
@@ -80,6 +114,7 @@ pub fn icon_button(icon: &str, tooltip: &str) -> gtk::Button {
 pub fn icon_text_button(icon: &str, text: &str, classes: &[&str]) -> gtk::Button {
     let b = gtk::Button::new();
     b.set_child(Some(&adw::ButtonContent::builder().icon_name(icon).label(text).build()));
+    super::fit::button(&b);
     for c in classes {
         b.add_css_class(c);
     }
@@ -223,7 +258,10 @@ pub fn error_box(msg: &str, retry: Option<Rc<dyn Fn()>>) -> gtk::Widget {
     if let Some(r) = retry {
         let btn = button(t("Try again"), &["suggested-action", "pill"]);
         btn.set_halign(gtk::Align::Center);
-        btn.connect_clicked(move |_| r());
+        btn.connect_clicked(move |_| {
+            crate::refused::start_anew();
+            r();
+        });
         b.append(&btn);
     }
     b.upcast()

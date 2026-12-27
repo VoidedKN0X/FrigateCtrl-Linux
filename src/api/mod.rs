@@ -13,7 +13,7 @@ pub mod proxy;
 pub mod tls;
 pub mod ws;
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, OnceLock, RwLock};
 
 use anyhow::{Result, anyhow};
@@ -26,6 +26,8 @@ use crate::i18n::{f, t};
 
 pub const USER_AGENT: &str = concat!("FrigateCtrl/", env!("CARGO_PKG_VERSION"), " (Linux)");
 const COOKIE: &str = "frigate_token";
+/// The one saved login, in refused.rs.
+pub const SIGN_IN: &str = "frigate";
 /// Largest snapshot or thumbnail read into memory (a 4K JPEG is a few MB).
 pub const MAX_IMAGE_BYTES: usize = 24 * 1024 * 1024;
 
@@ -59,16 +61,25 @@ struct State {
     client: Option<(String, reqwest::Client, reqwest::Client)>,
 }
 
+/// The last sign-in was answered by something else (a proxy, the Wi-Fi's sign-in page).
+static NOT_FRIGATE: AtomicBool = AtomicBool::new(false);
+
 /// Why the server wants a login: a session that ended, or a saved login that can't be read now.
 fn rejected() -> String {
     if let Some(why) = unread() {
         return why;
     }
+    if NOT_FRIGATE.load(Ordering::SeqCst) {
+        return t("Something else answered instead of Frigate. Is a proxy or this Wi-Fi asking you to sign in?").into();
+    }
     t("Session expired — log in again").into()
 }
 
-/// While the keyring doesn't answer: that, never "not signed in".
+/// While the keyring doesn't answer, or the saved login can't be opened any more: that, never "not signed in".
 fn unread() -> Option<String> {
+    if crate::data::session::damaged() {
+        return Some(t("This sign-in can't be read any more. Sign in again.").into());
+    }
     crate::data::session::silent().then(|| t("This phone's keyring isn't answering, so your saved login can't be read. It's still there; FrigateCtrl keeps trying.").into())
 }
 
@@ -302,10 +313,27 @@ impl Api {
         }
     }
 
-    /// Logs in again with the saved username and password (after a 401). True when a new token came.
-    async fn relogin(&self, who: &Who) -> bool {
+    /// Logs in again with the saved username and password (after a 401 to a request with the token `used`). True when there
+    /// is a new token. One request does it, the others wait for its answer; a password that Frigate refused stays here.
+    /// (A proxy's own 401 asks for the password each time too: Frigate's nginx also answers 401 with a page to everything but
+    /// the login, so only the answer to the login itself tells the two apart.)
+    async fn relogin(&self, who: &Who, used: &str) -> bool {
+        static ONE: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+        static FAILED: AtomicU32 = AtomicU32::new(0);
         let (base, user, password) = who;
         if user.is_empty() || password.is_empty() {
+            return false;
+        }
+        let before = FAILED.load(Ordering::SeqCst);
+        let _one = ONE.lock().await;
+        if self.who() != *who {
+            return false;
+        }
+        if self.token() != used {
+            return true;
+        }
+        // The one that went ahead was refused, or didn't get through: nor would this one.
+        if self.known_refused() || FAILED.load(Ordering::SeqCst) != before {
             return false;
         }
         let Ok(c) = self.client(true) else { return false };
@@ -314,19 +342,38 @@ impl Api {
                 if self.renew(who, &tok).is_none() {
                     return false;
                 }
+                NOT_FRIGATE.store(false, Ordering::SeqCst);
+                crate::refused::forget(SIGN_IN);
                 crate::data::session::save_token(tok).await;
                 true
             }
-            _ => false,
+            r => {
+                NOT_FRIGATE.store(r.as_ref().is_err_and(|e| e.downcast_ref::<ApiError>().is_some_and(|e| e.code == 0)), Ordering::SeqCst);
+                if code_of_result(&r) == 401 && self.who() == *who {
+                    crate::refused::remember(SIGN_IN, &crate::data::session::server().mark());
+                }
+                FAILED.fetch_add(1, Ordering::SeqCst);
+                false
+            }
         }
+    }
+
+    /// Frigate refused the saved password: it isn't sent again by itself.
+    pub fn known_refused(&self) -> bool {
+        let saved = { let s = self.st.read().unwrap(); s.persist && !s.password.is_empty() };
+        saved && crate::refused::is(SIGN_IN, &crate::data::session::server().mark())
     }
 
     /// Sends a request to the server, with the login, logging in again once on a 401.
     pub async fn send(&self, method: Method, url: &str, body: Option<Vec<u8>>, extra: &[(&str, String)]) -> Result<reqwest::Response> {
         self.check_url(url)?;
+        if self.known_refused() {
+            return Err(ApiError { code: 401, message: rejected() }.into());
+        }
         let mut tried = false;
         let who = self.who();
         loop {
+            let used = self.token();
             let mut rb = self.authed(self.client(method != Method::GET)?.request(method.clone(), url));
             for (k, v) in extra {
                 rb = rb.header(*k, v);
@@ -338,10 +385,11 @@ impl Api {
                 Ok(r) => r,
                 Err(e) => return Err(anyhow!(self.describe(&e))),
             };
-            self.take_token(&who, &resp).await;
-            if resp.status().as_u16() == 401 && !tried {
+            if resp.status().as_u16() != 401 {
+                self.take_token(&who, &resp).await;
+            } else if !tried {
                 tried = true;
-                if self.relogin(&who).await {
+                if self.relogin(&who, &used).await {
                     continue;
                 }
             }
@@ -440,7 +488,15 @@ pub async fn do_login(c: &reqwest::Client, base: &str, user: &str, password: &st
     let body = serde_json::json!({"user": user, "password": password}).to_string();
     let resp = c.post(format!("{base}/api/login")).header("Content-Type", "application/json").body(body).send().await.map_err(|e| anyhow!(sent_on::message(&e).unwrap_or_else(|| root_cause(&e))))?;
     let code = resp.status().as_u16();
-    if code == 401 || code == 400 || code == 403 {
+    if code == 401 {
+        // Only Frigate's own no counts, not that of a proxy or a VPN's sign-in page in front of it.
+        let proxy = resp.headers().get("www-authenticate").and_then(|v| v.to_str().ok()).is_some_and(|v| !v.to_ascii_lowercase().starts_with("bearer"));
+        if proxy || resp.text().await.unwrap_or_default().trim_start().starts_with('<') {
+            return Err(ApiError { code: 0, message: t("That doesn't look like a Frigate server").into() }.into());
+        }
+        return Err(ApiError { code, message: t("Wrong username or password").into() }.into());
+    }
+    if code == 400 || code == 403 {
         return Err(ApiError { code, message: t("Wrong username or password").into() }.into());
     }
     if !(200..300).contains(&code) {
@@ -500,6 +556,10 @@ pub fn is_cert_error(e: &anyhow::Error) -> bool {
 pub fn is_no_https(e: &anyhow::Error) -> bool {
     let s = format!("{e:#}").to_lowercase();
     !is_cert_error(e) && !s.contains("dns") && !s.contains("failed to lookup") && e.downcast_ref::<ApiError>().is_none()
+}
+
+fn code_of_result<T>(r: &Result<T>) -> u16 {
+    r.as_ref().err().map(code_of).unwrap_or(0)
 }
 
 pub fn code_of(e: &anyhow::Error) -> u16 {
@@ -582,6 +642,59 @@ mod redirect_tests {
             let (base, seen) = sent_on::server(status, &format!("{other}/new"), "{}");
             assert!(send(&base, Method::POST).await.is_err());
             assert!(seen.lock().unwrap().len() == 1 && there.lock().unwrap().is_empty());
+        }
+    }
+}
+
+#[cfg(test)]
+mod refused_tests {
+    use super::*;
+
+    /// A stand-in Frigate: nobody's token is good, and the sign-in gets `answer`. The requests it got.
+    fn server(answer: &'static str) -> (String, Arc<std::sync::Mutex<Vec<String>>>) {
+        use std::io::{Read, Write};
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let (at, seen) = (l.local_addr().unwrap(), Arc::new(std::sync::Mutex::new(vec![])));
+        let log = seen.clone();
+        std::thread::spawn(move || {
+            for mut c in l.incoming().flatten() {
+                let mut b = [0u8; 4096];
+                let n = c.read(&mut b).unwrap_or(0);
+                let line = String::from_utf8_lossy(&b[..n]).lines().next().unwrap_or("").replace(" HTTP/1.1", "");
+                let head = if line == "POST /api/login" { answer } else { "401 Unauthorized\r\nContent-Length: 0" };
+                log.lock().unwrap().push(line);
+                // (The others wait meanwhile.)
+                std::thread::sleep(std::time::Duration::from_millis(20));
+                let _ = write!(c, "HTTP/1.1 {}", if head.contains("\r\n\r\n") { head.replacen("\r\n", "\r\nConnection: close\r\n", 1) } else { format!("{head}\r\nConnection: close\r\n\r\n") });
+            }
+        });
+        (format!("http://{at}"), seen)
+    }
+
+    const NO: &str = "401 Unauthorized\r\nContent-Length: 26\r\n\r\n{\"message\":\"Login failed\"}";
+
+    #[tokio::test]
+    async fn several_requests_send_the_password_once() {
+        let (base, seen) = server(NO);
+        let a = Api::for_test("");
+        a.reload(&base, "alice", "pw", "old", "", true);
+        // (Not the mark of this process, which other tests take away: only what one round of requests does.)
+        let all = futures_util::future::join_all((0..6).map(|_| a.get_text("/api/config"))).await;
+        assert!(all.iter().all(|r| code_of(r.as_ref().unwrap_err()) == 401));
+        assert_eq!(seen.lock().unwrap().iter().filter(|l| *l == "POST /api/login").count(), 1);
+    }
+
+    #[tokio::test]
+    async fn whose_no_it_is() {
+        for (answer, code) in [
+            (NO, 401),
+            ("401 Unauthorized\r\nWWW-Authenticate: Basic realm=\"x\"\r\nContent-Length: 2\r\n\r\n{}", 0),
+            ("401 Unauthorized\r\nContent-Length: 13\r\n\r\n<html></html>", 0),
+            ("429 Too Many Requests\r\nContent-Length: 2\r\n\r\n{}", 429),
+            ("502 Bad Gateway\r\nContent-Length: 2\r\n\r\n{}", 502),
+        ] {
+            let (base, _) = server(answer);
+            assert_eq!(code_of(&do_login(&other_client(false), &base, "alice", "pw").await.unwrap_err()), code, "{answer}");
         }
     }
 }

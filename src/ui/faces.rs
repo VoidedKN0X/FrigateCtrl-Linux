@@ -187,7 +187,7 @@ fn draw_overview(s: &Rc<Faces>) {
         if s.error.borrow().is_none() {
             s.over.append(&util::spinner());
         } else {
-            let b = util::button(t("Retry"), &["suggested-action", "big-button"]);
+            let b = util::retry();
             let s2 = s.clone();
             b.connect_clicked(move |_| {
                 s2.error.replace(None);

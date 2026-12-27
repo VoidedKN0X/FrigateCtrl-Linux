@@ -47,6 +47,7 @@ impl Window {
         toasts.set_child(Some(&nav));
         let win = adw::ApplicationWindow::builder().application(app).title("FrigateCtrl").default_width(420).default_height(860).width_request(360).height_request(294).build();
         crate::ui::cover::install(&win, &toasts);
+        crate::rt::watch_touch(&win);
         // With alerts on, closing the window keeps FrigateCtrl checking in the background.
         win.connect_close_request(|w| {
             let p = prefs::load();
@@ -166,7 +167,7 @@ impl Window {
         // Fewer characters a line when the text is large, or the message is measured wider than the
         // screen, too low for its lines, and the first and last line are cut off.
         let chars = (30.0 * 98304.0 / gtk::Settings::default().map_or(98304, |s| s.gtk_xft_dpi()).max(98304) as f64) as i32;
-        let label = gtk::Label::builder().label(text).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).max_width_chars(chars).justify(gtk::Justification::Center).build();
+        let label = gtk::Label::builder().label(text).wrap(text.chars().count() as i32 > chars).wrap_mode(gtk::pango::WrapMode::WordChar).max_width_chars(chars).justify(gtk::Justification::Center).build();
         t.set_custom_title(Some(&label));
         t.set_timeout(4);
         self.show_toast(t);

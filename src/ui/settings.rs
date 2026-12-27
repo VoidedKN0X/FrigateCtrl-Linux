@@ -5,7 +5,7 @@
 use adw::prelude::*;
 use gtk::{gio, glib};
 
-use crate::data::{backup, lock, prefs};
+use crate::data::{backup, fprint, lock, prefs};
 use crate::i18n::{f, t};
 use crate::rt;
 use crate::ui::lock::PinRequest;
@@ -136,10 +136,13 @@ pub fn page(win: &Window) -> adw::NavigationPage {
                 if !right {
                     return rebuild(&w2);
                 }
-                let at = lock::locks();
+                let (at, stays) = (lock::locks(), crate::ui::lock::page_stays(&w2));
                 util::toast(t("Touch the fingerprint sensor"));
                 rt::spawn_local(async move {
-                    let ok = lock::verify_fingerprint_since(at).await && rt::run(lock::enable_bio()).await;
+                    let Some(front) = Window::current().map(|w| w.widget().clone()) else { return };
+                    let matched = fprint::ask(None, || lock::locks() == at && front.is_active() && stays()).await == fprint::Answer::Match;
+                    let fingers = if matched { fprint::fingers().await } else { None };
+                    let ok = lock::locks() == at && rt::run(lock::enable_bio(fingers)).await;
                     if !ok && lock::locks() == at {
                         util::toast(t("Couldn't set up fingerprint unlock"));
                     }
@@ -151,7 +154,7 @@ pub fn page(win: &Window) -> adw::NavigationPage {
         });
         let fp2 = fp.clone();
         rt::spawn_local(async move {
-            if !lock::fingerprint_available().await && !lock::bio_enabled() {
+            if !fprint::available().await && !lock::bio_enabled() {
                 fp2.set_sensitive(false);
                 fp2.set_subtitle(t("Set up a fingerprint on this phone first"));
             }

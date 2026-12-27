@@ -7,10 +7,12 @@ mod data;
 mod direct;
 mod haptic;
 mod i18n;
+#[allow(dead_code)]
 mod intact;
 mod media;
 mod notify;
 mod ntfyctrl;
+mod refused;
 mod rt;
 mod saved;
 mod theme;
@@ -60,6 +62,7 @@ fn main() -> glib::ExitCode {
     let _ = rt::rt();
     // How the lock's file is, before anything is written.
     data::lock::init();
+    refused::keep_in(data::prefs::data_dir().join("refused"));
     // "Forgot PIN?" that was cut off is finished before anything shows.
     if data::reset::pending() {
         rt::rt().block_on(data::reset::run());
@@ -118,11 +121,22 @@ fn activate(app: &adw::Application, show: bool) {
         notify::schedule();
         return;
     }
+    if show {
+        notify::withdraw_refused();
+        notify::window_shown();
+    }
     if let Some(w) = ui::window::Window::current() {
         if show {
+            // Somebody is here: a password that was refused goes out once more.
+            if !w.widget().is_visible() {
+                refused::start_anew();
+            }
             w.present();
         }
         return;
+    }
+    if show {
+        refused::start_anew();
     }
     let win = ui::window::Window::new(app);
     if show {

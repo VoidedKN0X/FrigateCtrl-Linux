@@ -489,7 +489,22 @@ impl Hist {
 fn step_button(label: &str, outlined: bool) -> gtk::Button {
     let b = gtk::Button::with_label(label);
     b.add_css_class(if outlined { "step-outlined" } else { "step-button" });
+    if let Some(l) = b.child().and_downcast::<gtk::Label>() {
+        fits_the_row(&l);
+    }
     b
+}
+
+/// These rows can't go on a second line: from 1.3 times on their text no longer grows with the phone's text size (the
+/// page was wider than the screen then).
+fn fits_the_row(l: &gtk::Label) {
+    const MOST: f64 = 1.3 * 98304.0;
+    let dpi = gtk::Settings::default().map_or(98304, |s| s.gtk_xft_dpi()) as f64;
+    if dpi > MOST {
+        let attrs = gtk::pango::AttrList::new();
+        attrs.insert(gtk::pango::AttrFloat::new_scale(MOST / dpi));
+        l.set_attributes(Some(&attrs));
+    }
 }
 
 pub fn page(win: &Window, camera: &str, start_at: Option<f64>) -> adw::NavigationPage {
@@ -682,6 +697,7 @@ pub fn page(win: &Window, camera: &str, start_at: Option<f64>) -> adw::Navigatio
     zbox.set_valign(gtk::Align::Center);
     let zout = util::icon_button("zoom-out-symbolic", t("Zoom timeline out"));
     let span_label = util::line("", &["mono", "dim-label"]);
+    fits_the_row(&span_label);
     let zin = util::icon_button("zoom-in-symbolic", t("Zoom timeline in"));
     zbox.append(&zout);
     zbox.append(&span_label);
@@ -721,6 +737,9 @@ pub fn page(win: &Window, camera: &str, start_at: Option<f64>) -> adw::Navigatio
     let m01 = step_button("−0.1s", true);
     let speed_button = gtk::Button::with_label("1×");
     speed_button.add_css_class("speed-button");
+    if let Some(l) = speed_button.child().and_downcast::<gtk::Label>() {
+        fits_the_row(&l);
+    }
     let p01 = step_button("+0.1s", true);
     let p30 = step_button("+30s", true);
     for b in [&m30, &m01, &speed_button, &p01, &p30] {
@@ -1327,8 +1346,10 @@ fn export_dialog(h: &Rc<Hist>, start: f64, end: f64) {
 
 fn date_dialog(h: &Rc<Hist>) {
     let d = adw::AlertDialog::new(Some(t("Pick date")), None);
-    let cal = gtk::Calendar::new();
-    d.set_extra_child(Some(&cal));
+    let shown = glib::DateTime::from_unix_local(h.tl.center() as i64).or_else(|_| glib::DateTime::now_local());
+    let Ok(shown) = shown else { return };
+    let cal = super::month::Month::new(&shown, |d, p| util::fmt_time(d.to_unix() as f64, p), [t("Previous year"), t("Previous month"), t("Next month"), t("Next year")], t("Today"));
+    d.set_extra_child(Some(cal.widget()));
     d.add_responses(&[("cancel", t("Cancel")), ("ok", t("Go"))]);
     d.set_response_appearance("ok", adw::ResponseAppearance::Suggested);
     d.set_close_response("cancel");

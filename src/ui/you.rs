@@ -25,6 +25,7 @@ pub fn page(win: &Window) -> adw::NavigationPage {
     let acc = util::hbox(16);
     let face = gtk::Box::new(gtk::Orientation::Horizontal, 0);
     face.add_css_class("you-face");
+    face.set_valign(gtk::Align::Center);
     let initial: String = s.username.trim().chars().take(1).collect::<String>().to_uppercase();
     if initial.is_empty() {
         let i = gtk::Image::from_icon_name("avatar-default-symbolic");
@@ -100,7 +101,7 @@ pub fn page(win: &Window) -> adw::NavigationPage {
     let ft = util::label(&f("FrigateCtrl {a0} · VKNXWorks", &[("a0", &env!("CARGO_PKG_VERSION") as &dyn std::fmt::Display)]).to_uppercase(), &["ctrl-label"]);
     ft.set_xalign(0.5);
     col.append(&ft);
-    let sf = util::label("TELEMETRY-FREE · LINUX · ARM64", &["ctrl-label"]);
+    let sf = util::label(t("TELEMETRY-FREE · LINUX · ARM64"), &["ctrl-label"]);
     sf.set_xalign(0.5);
     col.append(&sf);
     // Close button and a centred mono label, as in every Ctrl app's profile page.

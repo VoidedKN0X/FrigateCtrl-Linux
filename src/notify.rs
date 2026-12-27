@@ -126,6 +126,8 @@ pub enum Outcome {
     Off,
     Locked,
     Failed,
+    /// Frigate refused the saved password just now (once: after that it isn't asked again).
+    Refused,
 }
 
 static RUN: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
@@ -172,6 +174,10 @@ pub async fn check(hint: Option<String>) -> (Outcome, Vec<Note>) {
     if session::login_sealed_away() {
         return (Outcome::Locked, vec![]);
     }
+    // Refused before: nothing is sent, and it was said.
+    if api().known_refused() {
+        return (Outcome::Failed, vec![]);
+    }
     let now = prefs::now_s();
     let mut st = read_state();
     let after = if st.last_check <= 0 { now - OVERLAP } else { (st.last_check - OVERLAP).max(now - MAX_LOOKBACK) };
@@ -179,7 +185,7 @@ pub async fn check(hint: Option<String>) -> (Outcome, Vec<Note>) {
         Ok(l) => l,
         Err(e) => {
             tracing::info!("alert check failed: {e:#}");
-            return (Outcome::Failed, vec![]);
+            return (if api().known_refused() { Outcome::Refused } else { Outcome::Failed }, vec![]);
         }
     };
     // A push can name the review item: fetch it too, in case it isn't in the list yet.
@@ -341,6 +347,41 @@ pub fn post(n: &Note) {
     });
 }
 
+/// Somebody is looking: the window is in front, or was opened just now.
+fn looked_at() -> bool {
+    let Some(w) = crate::ui::window::Window::current() else { return false };
+    w.widget().is_active() || SHOWN.with(|s| s.get()).is_some_and(|t| t.elapsed().as_secs() < 15)
+}
+
+thread_local! {
+    static SHOWN: std::cell::Cell<Option<std::time::Instant>> = const { std::cell::Cell::new(None) };
+}
+
+/// The window is being shown.
+pub fn window_shown() {
+    SHOWN.with(|s| s.set(Some(std::time::Instant::now())));
+}
+
+/// Said once per refusal: from now on nothing is asked, so no alerts arrive.
+fn post_refused() {
+    // (The page says so itself.)
+    if looked_at() {
+        return;
+    }
+    let Some(app) = app() else { return };
+    let mut n = ntfyctrl::Note::new(t("Can't log in to Frigate"));
+    n.set_body(Some(t("Your server refused the saved password, so no alerts arrive. Open FrigateCtrl to log in again.")));
+    n.set_icon(&gio::ThemedIcon::new(crate::APP_ID));
+    ntfyctrl::send(&app, Some("refused"), &n);
+}
+
+/// The window is open: it says so itself.
+pub fn withdraw_refused() {
+    if let Some(app) = app() {
+        ntfyctrl::withdraw(&app, "refused");
+    }
+}
+
 fn pictures_dir() -> PathBuf {
     prefs::cache_dir().join("notify")
 }
@@ -454,7 +495,10 @@ pub fn snooze(camera: String, review: String, secret_in: String) {
 /// Runs a check now and shows what it found.
 pub fn check_now(hint: Option<String>) {
     rt::spawn_local(async move {
-        let (_, notes) = rt::run(check(hint)).await;
+        let (outcome, notes) = rt::run(check(hint)).await;
+        if outcome == Outcome::Refused {
+            post_refused();
+        }
         for n in &notes {
             post(n);
         }
@@ -551,7 +595,10 @@ pub fn on_wake(trigger: ntfyctrl::Trigger, work: ntfyctrl::Work) {
             rt::run(session::load()).await;
         }
         if session::configured() {
-            let (_, notes) = rt::run(check(hint)).await;
+            let (outcome, notes) = rt::run(check(hint)).await;
+            if outcome == Outcome::Refused {
+                post_refused();
+            }
             for n in &notes {
                 post(n);
             }

@@ -81,10 +81,11 @@ fn poll(tab: &Rc<Tab>) {
                 anyhow::Ok((list, jobs))
             })
             .await;
+            util::at_rest(&tab.body).await;
             if tab.epoch.get() != g {
                 return;
             }
-            // Drawn again only for something new: at rest nothing moves, and an open menu stays open.
+            // Drawn again only for something new: at rest nothing moves.
             let said = |tab: &Tab| {
                 let jobs: std::collections::BTreeMap<_, _> = tab.jobs.borrow().iter().map(|(k, v)| (k.clone(), format!("{v:?}"))).collect();
                 format!("{:?} {jobs:?} {:?}", tab.list.borrow(), tab.error.borrow())

@@ -1,4 +1,7 @@
 {
+"Can't log in to Frigate": "Kan niet inloggen bij Frigate",
+"Your server refused the saved password, so no alerts arrive. Open FrigateCtrl to log in again.": "Je server heeft het opgeslagen wachtwoord geweigerd, dus er komen geen meldingen binnen. Open FrigateCtrl om opnieuw in te loggen.",
+"This sign-in can't be read any more. Sign in again.": "Deze aanmelding kan niet meer worden gelezen. Meld je opnieuw aan.",
 "Touch the fingerprint sensor": "Raak de vingerafdruksensor aan",
 " · ": " · ",
 "Black": "Zwart",

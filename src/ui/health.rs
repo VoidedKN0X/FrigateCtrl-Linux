@@ -100,6 +100,7 @@ fn poll(h: &Rc<Health>) {
                 (s, st)
             })
             .await;
+            util::at_rest(&h.body).await;
             if h.epoch.get() != g {
                 return;
             }
