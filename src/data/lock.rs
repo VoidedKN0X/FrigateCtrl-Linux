@@ -292,6 +292,7 @@ async fn store_pin(pin: &str, key: &[u8], f: &mut State) -> bool {
 /// Turns the lock on with `pin`, with a new vault key. The vault is open afterwards. False (and
 /// nothing changed) when the keyring can't be read.
 pub async fn set_up(pin: &str) -> bool {
+    guard::ask_again();
     let key = random(32);
     let mut f = State::default();
     if !store_pin(pin, &key, &mut f).await {
@@ -311,6 +312,7 @@ pub async fn set_up(pin: &str) -> bool {
 
 /// A new PIN while unlocked. The vault key stays, so nothing is encrypted again.
 pub async fn change_pin(pin: &str) -> bool {
+    guard::ask_again();
     let Some(key) = KEY.lock().unwrap().clone() else { return false };
     let mut f = read();
     if !store_pin(pin, &key, &mut f).await {
@@ -354,6 +356,7 @@ async fn slow(var: &str) {
 }
 
 async fn check_pin(pin: &str, still: impl Fn() -> bool) -> PinResult {
+    guard::ask_again();
     if lockout_remaining() > 0.0 {
         return PinResult::LockedOut;
     }
@@ -461,6 +464,7 @@ pub async fn disable_since(at: u32) -> bool {
 }
 
 async fn turn_off(still: impl Fn() -> bool) -> bool {
+    guard::ask_again();
     if !clear_mark().await {
         return false;
     }
