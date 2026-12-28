@@ -54,6 +54,7 @@ pub fn http_warning(host: &str, intro: Option<&str>, then: impl Fn(bool) + 'stat
     }
     body.push_str(&f("{a0} is reached over plain http. Your password, login token and camera video are sent unencrypted and can be read by anyone on the same network. Only continue on a network you trust.", &[("a0", &host as &dyn std::fmt::Display)]));
     let d = adw::AlertDialog::new(Some(t("Connect without encryption?")), Some(&body));
+    d.connect_map(|d| crate::ui::util::whole_buttons(d.upcast_ref()));
     d.add_responses(&[("cancel", t("Cancel")), ("ok", t("Connect anyway"))]);
     d.set_response_appearance("ok", adw::ResponseAppearance::Destructive);
     d.set_close_response("cancel");

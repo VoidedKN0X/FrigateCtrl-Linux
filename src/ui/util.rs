@@ -286,6 +286,30 @@ where
     });
 }
 
+/// The buttons of a question show their whole text, on two lines when it's long in large text.
+pub fn whole_buttons(w: &gtk::Widget) {
+    if let Some(l) = w.downcast_ref::<gtk::Button>().and_then(|b| b.child()).and_downcast::<gtk::Label>() {
+        l.set_ellipsize(gtk::pango::EllipsizeMode::None);
+        l.set_wrap(true);
+        l.set_justify(gtk::Justification::Center);
+        // (The dialog counts with one line: the room for a second one is asked for when its width is known.)
+        l.add_tick_callback(|l, _| {
+            if l.width() == 0 {
+                return gtk::glib::ControlFlow::Continue;
+            }
+            l.set_height_request(-1); // (what was asked for a longer text)
+            l.set_height_request(l.measure(gtk::Orientation::Vertical, l.width()).1);
+            gtk::glib::ControlFlow::Break
+        });
+        return;
+    }
+    let mut c = w.first_child();
+    while let Some(ch) = c {
+        whole_buttons(&ch);
+        c = ch.next_sibling();
+    }
+}
+
 /// A question with Cancel and one answer. `destructive` paints the answer red.
 pub fn confirm(heading: &str, body: Option<&str>, answer: &str, destructive: bool, then: impl Fn() + 'static) -> adw::AlertDialog {
     let d = adw::AlertDialog::new(Some(heading), body);
