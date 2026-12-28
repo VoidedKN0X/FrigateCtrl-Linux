@@ -53,6 +53,9 @@ pub fn test_env_os(name: &str) -> Option<std::ffi::OsString> {
 }
 
 fn main() -> glib::ExitCode {
+    // The main thread owns the main context from here on: a thread that is ready before run() starts would take it otherwise, and the app wouldn't open.
+    let context = gtk::glib::MainContext::default();
+    let _main = context.acquire();
     // Before any thread is there.
     direct::keep();
     tracing_subscriber::fmt()

@@ -762,9 +762,11 @@ pub fn page(win: &Window, camera: &str, start_at: Option<f64>) -> adw::Navigatio
     }
     dock.append(&tr2);
     let content = util::vbox(0);
-    content.append(&frame);
-    content.append(&middle);
-    content.append(&dock);
+    // Sideways the controls stand beside the video, which was a narrow strip above them.
+    let picture = util::vbox(0);
+    picture.append(&frame);
+    picture.append(&middle);
+    content.append(&crate::ui::beside::picture_and_controls(&picture, &dock, 0, || {}));
     let toolbar = adw::ToolbarView::new();
     toolbar.add_top_bar(&header);
     toolbar.set_content(Some(&content));

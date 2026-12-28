@@ -19,6 +19,11 @@ pub async fn read(kind: &str) -> Result<Option<Vec<u8>>, ()> {
     ask(kind, Secret::Get).await
 }
 
+/// [read] for a key that is only made when there is none ([set_new]).
+pub async fn read_key(kind: &str) -> Result<Option<Vec<u8>>, ()> {
+    ask(kind, Secret::GetKey).await
+}
+
 /// False: not saved.
 pub async fn set(kind: &str, label: &str, value: &[u8]) -> bool {
     ask(kind, Secret::Put { label: label.to_string(), value: value.to_vec() }).await.is_ok()
@@ -58,14 +63,14 @@ pub mod fake {
 
     pub async fn ask(kind: &str, what: Secret) -> Result<Option<Vec<u8>>, ()> {
         with(|k| {
-            if k.silent || (k.read_only && !matches!(what, Secret::Get)) {
+            if k.silent || (k.read_only && !matches!(what, Secret::Get | Secret::GetKey)) {
                 return Err(());
             }
-            if !matches!(what, Secret::Get) {
+            if !matches!(what, Secret::Get | Secret::GetKey) {
                 k.writes += 1;
             }
             match what {
-                Secret::Get => return Ok(k.items.get(kind).cloned()),
+                Secret::Get | Secret::GetKey => return Ok(k.items.get(kind).cloned()),
                 Secret::Put { value, .. } => drop(k.items.insert(kind.into(), value)),
                 Secret::PutNew { value, .. } => drop(k.items.entry(kind.into()).or_insert(value)),
                 Secret::Delete => drop(k.items.remove(kind)),

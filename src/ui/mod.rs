@@ -20,6 +20,7 @@ pub mod pull;
 pub mod ratio;
 #[cfg(feature = "testhooks")]
 pub mod frametest;
+pub mod beside;
 pub mod blurbar;
 pub mod release;
 pub mod says;

@@ -171,7 +171,7 @@ fn aes_decrypt(key: &[u8], data: &[u8]) -> Option<Vec<u8>> {
 /// when the keyring can't be read (or a new one couldn't be stored): a new one then would make the
 /// PIN useless.
 async fn pepper() -> Option<Vec<u8>> {
-    match keyring::read("lock-pepper").await {
+    match keyring::read_key("lock-pepper").await {
         Ok(Some(p)) if p.len() == 32 => return Some(p),
         Ok(None) => {}
         _ => return None,
@@ -181,7 +181,7 @@ async fn pepper() -> Option<Vec<u8>> {
         return None;
     }
     // Only used once it's safely in the keyring.
-    matches!(keyring::read("lock-pepper").await, Ok(Some(s)) if s == p).then_some(p)
+    matches!(keyring::read_key("lock-pepper").await, Ok(Some(s)) if s == p).then_some(p)
 }
 
 async fn derive(pin: &str, salt: &[u8], pepper: Vec<u8>) -> Vec<u8> {
@@ -227,7 +227,7 @@ pub async fn reconcile() -> bool {
     // Without a mark, the key that goes with a PIN says that there was a lock (from before there was a mark).
     let mut pin_kept = false;
     if asked && !marked {
-        match keyring::read("lock-pepper").await {
+        match keyring::read_key("lock-pepper").await {
             Ok(k) => pin_kept = k.is_some(),
             Err(_) => return false,
         }
@@ -360,7 +360,7 @@ async fn check_pin(pin: &str, still: impl Fn() -> bool) -> PinResult {
     let f = read();
     let (Some(salt), Some(wrapped)) = (unb64(&f.pin_salt), unb64(&f.pin_wrapped).filter(|w| !w.is_empty())) else { return PinResult::KeyGone };
     // (Never made here: a new one can't open anything.)
-    let pepper = match keyring::read("lock-pepper").await {
+    let pepper = match keyring::read_key("lock-pepper").await {
         Ok(Some(p)) => p,
         Ok(None) => return PinResult::KeyGone,
         Err(()) => return PinResult::Unavailable,

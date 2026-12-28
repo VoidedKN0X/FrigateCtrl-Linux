@@ -26,6 +26,7 @@ pub fn page(win: &Window) -> adw::NavigationPage {
     let face = gtk::Box::new(gtk::Orientation::Horizontal, 0);
     face.add_css_class("you-face");
     face.set_valign(gtk::Align::Center);
+    face.set_hexpand(false); // (the letter in it asks for the width: sideways it became a wide bar)
     let initial: String = s.username.trim().chars().take(1).collect::<String>().to_uppercase();
     if initial.is_empty() {
         let i = gtk::Image::from_icon_name("avatar-default-symbolic");
