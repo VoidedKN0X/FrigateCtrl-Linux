@@ -942,12 +942,23 @@ pub fn page(win: &Window, camera: &str, start_at: Option<f64>) -> adw::Navigatio
     zin.connect_clicked(move |_| t2.set_spp((t2.spp() / 2.0).clamp(MIN_SPP, MAX_SPP)));
     // The opening zoom follows the timeline's real width once it's known.
     let (t2, minutes, w) = (tl.clone(), p.timeline_minutes, Rc::downgrade(&h));
+    // (Once: turning the phone hides and shows the page too, and the zoom you chose stays.)
+    let known = Cell::new(false);
     tl.widget().connect_map(move |a| {
-        let width = a.width().max(300) as f64;
-        t2.set_spp(minutes as f64 * 60.0 / width);
-        if let Some(h) = w.upgrade() {
-            h.update_readout();
+        if known.replace(true) {
+            return;
         }
+        let (t2, w) = (t2.clone(), w.clone());
+        a.add_tick_callback(move |a, _| {
+            if a.width() == 0 {
+                return glib::ControlFlow::Continue;
+            }
+            t2.set_spp(minutes as f64 * 60.0 / a.width().max(300) as f64);
+            if let Some(h) = w.upgrade() {
+                h.update_readout();
+            }
+            glib::ControlFlow::Break
+        });
     });
     // ---- transport ----
     let h2 = h.clone();
@@ -1073,10 +1084,16 @@ pub fn page(win: &Window, camera: &str, start_at: Option<f64>) -> adw::Navigatio
         || {},
     );
     let h2 = Rc::downgrade(&h);
-    content.connect_unmap(move |_| {
-        if let Some(h) = h2.upgrade() {
-            h.player.pause();
-        }
+    content.connect_unmap(move |c| {
+        // Turning the phone hides the page for a moment as well: that isn't leaving it. (Leaving and locking pause above.)
+        let (h2, c) = (h2.clone(), c.downgrade());
+        glib::timeout_add_local_once(std::time::Duration::from_millis(300), move || {
+            if let Some(h) = h2.upgrade()
+                && !c.upgrade().is_some_and(|c| c.is_mapped())
+            {
+                h.player.pause();
+            }
+        });
     });
     // For checking screens on a device: FRIGATECTRL_SHEET=events|date|export|clip.
     if let Ok(sheet) = crate::test_env("FRIGATECTRL_SHEET") {

@@ -177,7 +177,10 @@ impl Player {
             self.0.pending.set(Some((ms, false, a)));
             return;
         }
-        self.0.hand.set_state(gst::State::Paused);
+        // (Stopped: "paused" would open the recording again, after the page was left.)
+        if self.0.loaded.get() {
+            self.0.hand.set_state(gst::State::Paused);
+        }
     }
 
     pub fn is_playing(&self) -> bool {
