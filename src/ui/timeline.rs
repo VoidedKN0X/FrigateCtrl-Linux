@@ -179,21 +179,23 @@ impl Timeline {
         let travelled = Rc::new(Cell::new(0.0));
         let pinched = Rc::new(Cell::new(false));
         let (me, ld, tr, pn) = (self.clone(), last_dx.clone(), travelled.clone(), pinched.clone());
-        drag.connect_drag_begin(move |g, _, _| {
-            g.set_state(gtk::EventSequenceState::Claimed);
+        // (The finger isn't taken when it goes down, only when it moves: otherwise a second one couldn't make it a pinch.)
+        drag.connect_drag_begin(move |_, _, _| {
             ld.set(0.0);
             tr.set(0.0);
             pn.set(false);
             me.begin();
         });
         let (me, ld, tr, pn) = (self.clone(), last_dx.clone(), travelled.clone(), pinched.clone());
-        drag.connect_drag_update(move |_, dx, _| {
+        drag.connect_drag_update(move |g, dx, dy| {
             if pn.get() {
                 return;
             }
+            crate::ui::aside::any(g, dx, dy);
             let d = dx - ld.get();
             ld.set(dx);
-            tr.set(tr.get() + d.abs());
+            // (Up or down isn't a tap either.)
+            tr.set((tr.get() + d.abs()).max(dy.abs()));
             me.move_to(me.center() - d * me.spp());
         });
         let (me, tr, pn) = (self.clone(), travelled.clone(), pinched.clone());
@@ -207,6 +209,15 @@ impl Timeline {
                 me.finish();
             }
         });
+        // The page or the phone took the finger instead (swiping back, scrolling, going home): the timeline lets go too.
+        let (me, pn) = (self.clone(), pinched.clone());
+        drag.connect_cancel(move |_, _| {
+            // (drag_end still comes after this: it isn't a tap. And what the swipe has just set going stops.)
+            me.0.fling.set(me.0.fling.get() + 1);
+            if !pn.replace(true) {
+                me.finish();
+            }
+        });
         area.add_controller(drag.clone());
         // Fling for long jumps.
         let swipe = gtk::GestureSwipe::new();
@@ -216,6 +227,8 @@ impl Timeline {
                 return;
             }
             if vx.abs() < 400.0 {
+                // (Finished: a cancel right after it doesn't do it again.)
+                pn.set(true);
                 me.finish();
                 return;
             }

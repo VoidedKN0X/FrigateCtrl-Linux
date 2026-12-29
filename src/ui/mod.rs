@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+pub mod aside;
 pub mod camera;
 pub mod cameras;
 pub mod calm;
@@ -32,6 +33,7 @@ pub mod setup;
 #[cfg(feature = "testhooks")]
 pub mod soak;
 pub mod timeline;
+pub mod touchtext;
 pub mod util;
 pub mod wall;
 pub mod window;

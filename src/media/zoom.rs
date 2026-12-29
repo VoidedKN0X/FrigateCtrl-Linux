@@ -107,12 +107,11 @@ impl Zoom {
         let (ha, va) = (self.0.sw.hadjustment(), self.0.sw.vadjustment());
         let hx = (ha.value() + x) * s / old - x;
         let vy = (va.value() + y) * s / old - y;
-        // The new size only applies after the next layout.
-        let sw = self.0.sw.clone();
-        gtk::glib::idle_add_local_once(move || {
-            sw.hadjustment().set_value(hx);
-            sw.vadjustment().set_value(vy);
-        });
+        // The new size only applies after the next layout: until then the bars would hold it back to the old one.
+        for (a, v, side) in [(ha, hx, w), (va, vy, h)] {
+            a.set_upper((side * self.scale()).max(side));
+            a.set_value(v);
+        }
         let held = self.0.listeners.borrow().clone();
         for f in held.iter() {
             f(self.scale());
