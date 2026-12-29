@@ -176,7 +176,7 @@ pub fn page(win: &Window) -> adw::NavigationPage {
         crate::theme::set_options(p.wallpaper_colour, p.reduce_transparency);
     }));
     b.append(&g);
-    b.append(&footer(t("FrigateCtrl has no analytics or tracking. It only talks to your own Frigate server.")));
+    b.append(&footer(t("FrigateCtrl has no analytics or tracking. It only talks to your own Frigate server and, for two-way talk, the STUN and TURN servers in its settings. With push through ntfy on, it also connects to the ntfy server you chose.")));
     col.append(&b);
     // Cameras.
     let g = util::group(Some(t("Cameras")));

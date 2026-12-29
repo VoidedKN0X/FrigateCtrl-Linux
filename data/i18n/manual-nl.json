@@ -93,5 +93,6 @@
 "Your Frigate server: its address may be missing. Log in again if FrigateCtrl asks for it.": "Je Frigate-server: het adres kan ontbreken. Log opnieuw in als FrigateCtrl erom vraagt.",
 "Settings: some are back to what they were at the start. Check them, notifications too.": "Instellingen: sommige staan weer zoals in het begin. Kijk ze na, ook die voor meldingen.",
 "Alerts: which ones were already shown may be gone, so one may come twice.": "Meldingen: welke al getoond zijn, kan weg zijn, dus er kan er een dubbel komen.",
-"The server sent this change on to another address ({host}), so it wasn't carried out. Check the server address in FrigateCtrl.": "De server stuurde deze wijziging door naar een ander adres ({host}), dus ze is niet uitgevoerd. Controleer het serveradres in FrigateCtrl."
+"The server sent this change on to another address ({host}), so it wasn't carried out. Check the server address in FrigateCtrl.": "De server stuurde deze wijziging door naar een ander adres ({host}), dus ze is niet uitgevoerd. Controleer het serveradres in FrigateCtrl.",
+"FrigateCtrl has no analytics or tracking. It only talks to your own Frigate server and, for two-way talk, the STUN and TURN servers in its settings. With push through ntfy on, it also connects to the ntfy server you chose.": "FrigateCtrl heeft geen analytics of tracking. Het praat alleen met je eigen Frigate-server en, voor terugpraten, met de STUN- en TURN-servers uit de instellingen ervan. Staat push via ntfy aan, dan maakt de app ook verbinding met de ntfy-server die je koos."
 }
