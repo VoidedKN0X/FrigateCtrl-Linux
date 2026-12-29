@@ -87,6 +87,12 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.29" date="2026-12-29">
+      <description>
+        <p>Zooming a camera's picture, with a double tap or two fingers, goes to the spot you touch. Before, it always went to the top left corner.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/FrigateCtrl-Linux/releases/tag/v1.0.29</url>
+    </release>
     <release version="1.0.28" date="2026-12-29">
       <description>
         <p>With the keyboard open or the phone on its side, the field you are typing in stays in sight. This goes for the server's address, user name and password, and for renaming an export. In very low windows a field could disappear below the edge. Long menus and questions scroll to their last line there, so their buttons can always be reached.</p>

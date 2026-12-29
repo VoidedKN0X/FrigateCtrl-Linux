@@ -4,6 +4,16 @@ What changed in each release of FrigateCtrl for Linux, newest first. Every relea
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.FrigateCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.29 (2026-12-29)
+
+Zooming a camera's picture, with a double tap or two fingers, goes to the spot you touch. Before, it always went to the top left corner.
+
+Two fingers on the timeline of the history zoom it in and out, as the line above it says. Before, only the plus and minus buttons did. If the first finger has already moved the timeline, it stays a move.
+
+A swipe up or down on the timeline no longer changes the time. And when the phone takes the finger over in the middle of a swipe, the timeline stays where it is instead of running on.
+
+Checked on a PC with the phone's system, a made-up Frigate server and a stand-in for the touch screen: zooming and moving the picture of a camera, zooming the timeline in and out, dragging it slowly and quickly, tapping it, a swipe the phone takes over, swiping back from the edge of the screen, typing in low windows at normal and twice the text size, and 100 starts in a row. Checked on a Fairphone 6, also with a made-up server: the update from 1.0.28 with an app PIN, a wrong PIN, a zoomed camera and the history. Not tried: a real finger, and a real camera; for cameras that can move, it was not checked that the commands arrive.
+
 ## v1.0.28 (2026-12-29)
 
 With the keyboard open or the phone on its side, the field you are typing in stays in sight. This goes for the server's address, user name and password, and for renaming an export. In very low windows a field could disappear below the edge. Long menus and questions scroll to their last line there, so their buttons can always be reached.
