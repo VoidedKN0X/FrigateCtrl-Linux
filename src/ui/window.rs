@@ -45,8 +45,9 @@ impl Window {
         let nav = adw::NavigationView::new();
         let toasts = adw::ToastOverlay::new();
         toasts.set_child(Some(&nav));
-        let win = adw::ApplicationWindow::builder().application(app).title("FrigateCtrl").default_width(420).default_height(860).width_request(360).height_request(294).build();
+        let win = adw::ApplicationWindow::builder().application(app).title("FrigateCtrl").default_width(420).default_height(860).width_request(360).height_request(140).build();
         crate::ui::cover::install(&win, &toasts);
+        crate::ui::calm::dialogs(&win);
         crate::rt::watch_touch(&win);
         // With alerts on, closing the window keeps FrigateCtrl checking in the background.
         win.connect_close_request(|w| {

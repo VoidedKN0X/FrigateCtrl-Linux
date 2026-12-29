@@ -292,7 +292,7 @@ pub fn page(win: &Window, camera: &str) -> adw::NavigationPage {
     toolbar.add_top_bar(&header);
     toolbar.set_content(Some(&content));
     let bin = adw::BreakpointBin::new();
-    bin.set_size_request(360, 294);
+    bin.set_size_request(360, 140);
     bin.set_child(Some(&toolbar));
     let page = adw::NavigationPage::builder().title(session::pretty(camera)).child(&bin).build();
     let s = Rc::new(Screen {

@@ -146,6 +146,7 @@ headerbar.ctrl-backbar .ctrl-square { margin-left: 8px; }
 .watch-bar { border-radius: 16px; padding: 6px 4px 6px 14px; background: var(--ctrl-raised); }
 .event-row { padding: 10px 16px; background: var(--card-bg-color); border-top: 1px solid var(--ctrl-divider); }
 .event-row.swiping { background: var(--accent-bg-color); color: var(--accent-fg-color); }
+.event-row.swiping label { color: var(--accent-fg-color); }
 .event-thumb, .object-thumb { border-radius: 12px; background: var(--ctrl-raised); }
 .object-thumb { border: none; border-radius: 16px; }
 .face-tile { padding: 0; border-radius: 16px; }

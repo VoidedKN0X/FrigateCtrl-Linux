@@ -771,7 +771,7 @@ pub fn page(win: &Window, camera: &str, start_at: Option<f64>) -> adw::Navigatio
     toolbar.add_top_bar(&header);
     toolbar.set_content(Some(&content));
     let bin = adw::BreakpointBin::new();
-    bin.set_size_request(360, 294);
+    bin.set_size_request(360, 140);
     bin.set_child(Some(&toolbar));
     // Landscape: the video gets all the room above the controls.
     let land = adw::Breakpoint::new(adw::BreakpointCondition::new_ratio(adw::BreakpointConditionRatioType::MinAspectRatio, 4, 3));

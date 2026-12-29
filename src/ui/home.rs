@@ -106,6 +106,8 @@ fn tab_bar(stack: &adw::ViewStack, tabs: &[(&'static str, &'static str, &'static
 
 pub fn page(win: &Window) -> adw::NavigationPage {
     let stack = adw::ViewStack::new();
+    // (Each tab as high as it needs to be, not as the highest of them.)
+    stack.set_vhomogeneous(false);
     let tabs: Vec<(&'static str, &'static str, &'static str, gtk::Widget)> = vec![
         ("cameras", t("Cameras"), "frigate-videocam-symbolic", cameras::view(win)),
         ("explore", t("Explore"), "frigate-explore-symbolic", explore::view(win)),
@@ -135,6 +137,7 @@ pub fn page(win: &Window) -> adw::NavigationPage {
     bar.set_halign(gtk::Align::Center);
     bar.set_valign(gtk::Align::End);
     overlay.add_overlay(&bar);
+    crate::ui::room::bar(win.widget(), &bar);
     // The open tab's list scrolls under the bar: the bar follows it with the blur it has and blurs
     // again when it stops (blurbar's tracker), instead of a GPU round trip every frame.
     {

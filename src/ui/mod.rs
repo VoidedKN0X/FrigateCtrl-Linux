@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 pub mod camera;
 pub mod cameras;
+pub mod calm;
+pub mod room;
 pub mod explore;
 pub mod exports;
 pub mod faces;
