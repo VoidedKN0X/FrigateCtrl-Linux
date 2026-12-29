@@ -87,6 +87,12 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.28" date="2026-12-29">
+      <description>
+        <p>With the keyboard open or the phone on its side, the field you are typing in stays in sight. This goes for the server's address, user name and password, and for renaming an export. In very low windows a field could disappear below the edge. Long menus and questions scroll to their last line there, so their buttons can always be reached.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/FrigateCtrl-Linux/releases/tag/v1.0.28</url>
+    </release>
     <release version="1.0.27" date="2026-12-28">
       <description>
         <p>Before, turning also put the zoom of the timeline back, and a part of the controls was below the screen. When you leave the history the recording is let go for good; before, it was opened once more in the background. When the keyring's password prompt was closed, typing your PIN brings it up again; before, FrigateCtrl had to be restarted. In large text the answers of a question and long lines are whole, and sideways your picture on the page "You" is no longer a wide bar. The app lock's PIN is kept more carefully: when the phone's storage is full or its keyring doesn't take a new PIN, FrigateCtrl says so and your old PIN keeps working, and your PIN and sign-in stay when the phone's keyring service, gnome-keyring, is replaced by its successor oo7. A rare case in which the app wouldn't have opened is gone; it was found in another Ctrl app and never seen in FrigateCtrl. Tested on a PC with the phone's system and a made-up server: all of this, a full storage, "Forgot PIN?" and 100 starts in a row. On a Fairphone 6: the update from 1.0.26 with a PIN, and the history. Not tried: a real Frigate, a real finger, going back by swipe while a recording plays, and turning the phone itself.</p>
