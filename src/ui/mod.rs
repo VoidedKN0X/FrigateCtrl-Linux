@@ -2,6 +2,7 @@
 pub mod camera;
 pub mod cameras;
 pub mod calm;
+pub mod inview;
 pub mod room;
 pub mod explore;
 pub mod exports;

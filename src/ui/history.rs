@@ -1149,6 +1149,7 @@ fn events_sheet(h: &Rc<Hist>) {
         Rc::new(move || {
             while let Some(c) = list.first_child() {
                 list.remove(&c);
+                crate::ui::release::removed(&c);
             }
             let items: Vec<frigate::Review> = h.reviews.borrow().iter().rev().cloned().collect();
             let unseen = items.iter().filter(|r| !r.reviewed).count() as i64;
