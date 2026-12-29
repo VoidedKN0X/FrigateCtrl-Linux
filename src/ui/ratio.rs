@@ -18,6 +18,8 @@ mod imp {
         pub fill: Cell<bool>,
         /// A fixed width (thumbnails), 0 for as wide as it's given.
         pub width: Cell<i32>,
+        /// Never higher than this (the picture gets narrower, its shape stays), 0 for no limit.
+        pub most: Cell<i32>,
     }
 
     #[glib::object_subclass]
@@ -52,6 +54,7 @@ mod imp {
                 }
                 // Any width; natural is what the child would like.
                 let nat = self.obj().first_child().map(|c| c.measure(orientation, -1).1).unwrap_or(0);
+                let nat = if self.most.get() > 0 { (self.most.get() as f64 * r).round() as i32 } else { nat };
                 (0, nat.max(0), -1, -1)
             } else if self.fill.get() {
                 (0, 0, -1, -1)
@@ -59,6 +62,7 @@ mod imp {
                 let fw = self.width.get();
                 let w = if fw > 0 { fw } else if for_size > 0 { for_size } else { 320 };
                 let h = (w as f64 / r).round() as i32;
+                let h = if fw == 0 && self.most.get() > 0 { h.min(self.most.get()) } else { h };
                 (h, h, -1, -1)
             }
         }
@@ -103,6 +107,28 @@ impl RatioBox {
         self.imp().fill.set(on);
         self.set_vexpand(on);
         self.queue_resize();
+    }
+
+    /// Never higher than what `page` shows at once, less `under()`: with the phone on its side the
+    /// picture was higher than the window, and one that takes the finger itself left nothing to scroll by.
+    pub fn fit_height(&self, page: &gtk::ScrolledWindow, under: impl Fn() -> i32 + 'static) {
+        self.set_halign(gtk::Align::Center);
+        let me = self.downgrade();
+        let set = move |a: &gtk::Adjustment| {
+            let (Some(me), free) = (me.upgrade(), a.page_size() as i32) else { return };
+            let most = (free - under()).max(80);
+            if free > 0 && me.imp().most.replace(most) != most {
+                me.queue_resize();
+            }
+        };
+        let a = page.vadjustment();
+        set(&a);
+        let set = std::rc::Rc::new(set);
+        a.connect_page_size_notify(move |a| {
+            // After the layout that told the new height, not inside it.
+            let (set, a) = (set.clone(), a.clone());
+            glib::idle_add_local_once(move || set(&a));
+        });
     }
 
     pub fn set_child(&self, child: Option<&impl IsA<gtk::Widget>>) {

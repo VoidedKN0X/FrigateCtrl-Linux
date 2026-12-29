@@ -23,19 +23,22 @@ pub fn page(win: &Window, birdseye: bool, group: Option<String>) -> adw::Navigat
     util::margins(&body, 4, 16, 16);
     let tv = adw::ToolbarView::new();
     tv.add_top_bar(&header);
-    tv.set_content(Some(&util::scroll(&body)));
+    let sc = util::scroll(&body);
+    tv.set_content(Some(&sc));
     let page = adw::NavigationPage::builder().title(if birdseye { t("Birdseye") } else { t("Live wall") }).child(&tv).build();
     win.keep_awake_while_shown(&body);
     if birdseye {
         // Birdseye is one go2rtc stream named "birdseye" (only when it's restreamed).
         let live = Live::new("birdseye", "birdseye", true, true);
-        body.append(&util::video_frame(live.widget()));
+        let fr = util::video_frame(live.widget());
+        fr.fit_height(&sc, || 20);
+        body.append(&fr);
         util::keep_alive(&page, live);
         return page;
     }
     body.append(&util::spinner());
     let w = win.clone();
-    let holder = page.downgrade();
+    let (holder, sc) = (page.downgrade(), sc.clone());
     rt::spawn_local(async move {
         let r = rt::run(frigate::cameras()).await;
         while let Some(c) = body.first_child() {
@@ -58,6 +61,7 @@ pub fn page(win: &Window, birdseye: bool, group: Option<String>) -> adw::Navigat
         let grid = gtk::FlowBox::new();
         grid.set_selection_mode(gtk::SelectionMode::None);
         grid.set_homogeneous(true);
+        grid.add_css_class("wall-grid");
         grid.set_column_spacing(10);
         grid.set_row_spacing(10);
         grid.set_min_children_per_line(1);
@@ -87,6 +91,13 @@ pub fn page(win: &Window, birdseye: bool, group: Option<String>) -> adw::Navigat
             ov.add_overlay(&bar);
             let fr = util::video_frame(&ov);
             fr.set_size_request(280, -1);
+            // On its side two cameras stand beside each other, each one whole.
+            let (sw, several) = (sc.downgrade(), list.len() > 1);
+            fr.fit_height(&sc, move || {
+                let (w, free) = sw.upgrade().map_or((0, 0), |s| (s.width() - 32, s.vadjustment().page_size() as i32));
+                let half = (w - 10) / 2 - 8;
+                if several && half >= 280 { (free - half * 9 / 16).max(20) } else { 20 }
+            });
             let (w2, n) = (w.clone(), cam.name.clone());
             util::clickable(&fr, move || w2.open_route(&format!("camera:{n}")));
             grid.append(&fr);

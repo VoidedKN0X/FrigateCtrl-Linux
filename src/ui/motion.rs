@@ -63,7 +63,11 @@ pub fn page(_win: &Window, camera: &str, on_open: Rc<dyn Fn(f64)>) -> adw::Navig
     col.append(&results);
     let tv = adw::ToolbarView::new();
     tv.add_top_bar(&header);
-    tv.set_content(Some(&util::scroll(&col)));
+    let sc = util::scroll(&col);
+    tv.set_content(Some(&sc));
+    // The first row under the picture always shows: the picture takes every drag for its rectangle.
+    let r2 = ranges.downgrade();
+    frame.fit_height(&sc, move || r2.upgrade().map_or(60, |r| r.measure(gtk::Orientation::Vertical, -1).1 + 14));
     let page = adw::NavigationPage::builder().title(t("Motion search")).child(&tv).build();
     let ms = Rc::new(Ms { camera: camera.to_string(), rect: Cell::new((0.25, 0.25, 0.75, 0.75)), hours: Cell::new(6), running: Cell::new(false), epoch: Cell::new(0), job: RefCell::new(None), area: area.clone(), action, results, on_open });
     // Weak: a draw function isn't a signal handler, so closing the screen doesn't drop it (it
@@ -121,6 +125,7 @@ pub fn page(_win: &Window, camera: &str, on_open: Rc<dyn Fn(f64)>) -> adw::Navig
     if let Some(b) = sr.child().and_then(|v| v.first_child()) {
         b.set_margin_start(0);
     }
+    sr.set_hexpand(true); // (without it the row had no width: nobody saw the choices)
     ranges.append(&sr);
     draw_action(&ms);
     // Leaving the screen stops a search that is still running.
@@ -190,10 +195,14 @@ fn show_results(ms: &Rc<Ms>, st: &frigate::MotionStatus, error: Option<String>) 
     for hit in &st.hits {
         let row = util::hbox(8);
         row.add_css_class("hit-row");
-        let tl = util::line(&util::fmt_time(hit.time, "%e %b %Y %H:%M:%S").trim().to_string(), &["mono"]);
+        let tl = util::line(util::fmt_time(hit.time, "%e %b %Y %H:%M:%S").trim(), &["mono"]);
         tl.set_hexpand(true);
         row.append(&tl);
         row.append(&util::line(&f("{a0}% changed", &[("a0", &(hit.change as i64).clamp(0, 100) as &dyn std::fmt::Display)]), &["mono", "dim-label"]));
+        // Large text: under each other. Beside each other the time was cut off.
+        if util::large_text() {
+            row.set_orientation(gtk::Orientation::Vertical);
+        }
         let (m2, at) = (ms.clone(), hit.time);
         util::clickable(&row, move || (m2.on_open)(at));
         ms.results.append(&row);

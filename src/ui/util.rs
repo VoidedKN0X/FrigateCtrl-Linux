@@ -126,6 +126,7 @@ pub fn square(icon: &str, tooltip: &str) -> gtk::Button {
     let b = gtk::Button::from_icon_name(icon);
     b.set_tooltip_text(Some(tooltip));
     b.add_css_class("ctrl-square");
+    b.set_valign(gtk::Align::Center); // (beside a title of two lines at large text it became a tall oval)
     b
 }
 
@@ -179,7 +180,7 @@ impl BackBar {
         let back = gtk::Button::builder().icon_name("go-previous-symbolic").tooltip_text(t("Back")).css_classes(["back-square"]).valign(gtk::Align::Center).build();
         back.set_action_name(Some("navigation.pop"));
         hb.pack_start(&back);
-        let tl = gtk::Label::builder().label(title).xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["back-title"]).build();
+        let tl = gtk::Label::builder().label(title).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).natural_wrap_mode(gtk::NaturalWrapMode::None).lines(2).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["back-title"]).build();
         let sub = vbox(0);
         sub.set_visible(false);
         let tb = vbox(1);
@@ -398,6 +399,7 @@ pub fn group(title: Option<&str>) -> adw::PreferencesGroup {
     let g = adw::PreferencesGroup::new();
     if let Some(t) = title {
         g.set_title(&glib::markup_escape_text(&t.to_uppercase()));
+        wrap_title(g.upcast_ref());
     }
     g.add_css_class("ctrl-group");
     g
@@ -454,6 +456,11 @@ pub fn switch_row(icon: Option<&str>, title: &str, subtitle: Option<&str>, on: b
     r
 }
 
+/// From 1.3 times on: too little room for a title and a value beside each other.
+pub fn large_text() -> bool {
+    gtk::Settings::default().is_some_and(|s| s.gtk_xft_dpi() as f64 > 1.29 * 98304.0)
+}
+
 /// The values of a choice row: over more lines when they are long, in the row and in its list.
 fn wrap_values(r: &adw::ComboRow) {
     let text = |item: &gtk::ListItem| item.item().and_downcast::<gtk::StringObject>().map(|s| s.string()).unwrap_or_default();
@@ -473,7 +480,7 @@ fn wrap_values(r: &adw::ComboRow) {
     let list = gtk::SignalListItemFactory::new();
     list.connect_setup(|_, i| {
         let b = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-        b.append(&gtk::Label::builder().wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).xalign(0.0).hexpand(true).max_width_chars(22).build());
+        b.append(&gtk::Label::builder().wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).xalign(0.0).hexpand(true).max_width_chars(if large_text() { 14 } else { 22 }).build());
         b.append(&gtk::Image::from_icon_name("object-select-symbolic"));
         if let Some(i) = i.downcast_ref::<gtk::ListItem>() {
             i.set_child(Some(&b));
@@ -502,6 +509,13 @@ fn wrap_values(r: &adw::ComboRow) {
 pub fn choice_row(icon: Option<&str>, title: &str, options: &[&str], selected: u32, f: impl Fn(u32) + 'static) -> adw::ComboRow {
     let r = adw::ComboRow::builder().title(title).use_markup(false).model(&gtk::StringList::new(options)).selected(selected).build();
     wrap_values(&r);
+    // Large text: the value goes under the title. Beside it, its second line was cut through the middle.
+    if large_text() {
+        r.set_factory(Some(&gtk::SignalListItemFactory::new()));
+        let show = |r: &adw::ComboRow| r.set_subtitle(&r.selected_item().and_downcast::<gtk::StringObject>().map(|s| s.string().to_string()).unwrap_or_default());
+        show(&r);
+        r.connect_selected_item_notify(show);
+    }
     if let Some(i) = icon {
         r.add_prefix(&row_tile(i));
     }
@@ -810,5 +824,22 @@ pub fn on_screen(w: &impl IsA<gtk::Widget>, f: impl Fn(bool) + 'static) {
 pub fn let_go(part: &impl IsA<gtk::Widget>) {
     if let Some(root) = part.root().filter(|r| r.focus().is_some_and(|w| w.is_ancestor(part))) {
         root.set_focus(None::<&gtk::Widget>);
+    }
+}
+
+/// A long heading goes over two lines (GTK's own cuts it off with "…").
+fn wrap_title(w: &gtk::Widget) {
+    let mut c = w.first_child();
+    while let Some(ch) = c {
+        match ch.downcast_ref::<gtk::Label>() {
+            Some(l) if l.has_css_class("heading") => {
+                l.set_ellipsize(gtk::pango::EllipsizeMode::None);
+                l.set_wrap(true);
+                l.set_wrap_mode(gtk::pango::WrapMode::WordChar);
+            }
+            Some(_) => {}
+            None => wrap_title(&ch),
+        }
+        c = ch.next_sibling();
     }
 }

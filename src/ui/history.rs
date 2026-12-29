@@ -713,6 +713,7 @@ pub fn page(win: &Window, camera: &str, start_at: Option<f64>) -> adw::Navigatio
     let zout = util::icon_button("zoom-out-symbolic", t("Zoom timeline out"));
     let span_label = util::line("", &["mono", "dim-label"]);
     fits_the_row(&span_label);
+    span_label.set_ellipsize(gtk::pango::EllipsizeMode::None); // ("15 …" at 2x; the date beside it gives way)
     let zin = util::icon_button("zoom-in-symbolic", t("Zoom timeline in"));
     zbox.append(&zout);
     zbox.append(&span_label);
