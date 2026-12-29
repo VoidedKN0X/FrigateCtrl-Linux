@@ -72,15 +72,18 @@ Everything FrigateCtrl for Android does, on a Linux phone:
   certificate is accepted after that. Plain http only after a clear warning
 - **Back up and restore settings** to a file that never holds the server address, a login or the PIN
   (the same file format as the Android app)
-- **Ctrl Tonal look**, as in FrigateCtrl 3.19 for Android: every screen built from deep tones of one
+- **Ctrl Tonal look**, as in FrigateCtrl for Android: every screen built from deep tones of one
   colour family (soft light ones in light mode), cards and settings lists as solid rounded blocks one
   tone above the background with icons in small tiles, the floating pill tab bar (see-through in the
   bar tone; the selected tab on a soft accent pill with its name; the tabs move into the header on wide
   screens) and Android's back bars on detail screens. Light and dark follow Phosh's dark-style setting
   or your choice (System, Light, Dark, Black). **Colour from wallpaper** (on by default) takes the tones
   from the phone's accent colour, otherwise from FrigateCtrl's pink; **Reduce transparency** makes the
-  tab bar solid. Switches tick through feedbackd. The system fonts only (the phone's monospace font for
+  tab bar solid. The system fonts only (the phone's monospace font for
   numbers, times and labels)
+- **Short vibrations** when you switch tabs, flip a switch, steer a camera or type your PIN; a firmer
+  one after a wrong PIN. They follow the phone's own feedback setting (feedbackd): on silent nothing
+  vibrates. The ticks while you scrub through History have a switch of their own (**Haptic ticks**).
 - **A hidden easter egg** in Explore
 - **English, Dutch, French and German**, following your phone's language
 
@@ -135,8 +138,8 @@ Turn them on under **Settings › Notifications**. FrigateCtrl then starts hidde
 the phone (an autostart entry, like Android's background job) and asks your Frigate server for new
 alerts (and detections, if you choose) every 15, 30 or 60 minutes or less often. Closing the window
 keeps it checking; only alerts from the moment you turned notifications on are notified. Turn
-**Run in the background** off and FrigateCtrl ends with its window and doesn't start at login (alerts
-only while it's open).
+**Run in the background** off and FrigateCtrl ends with its window and doesn't start at login (alerts only while it's open).
+With [NtfyCtrl](https://github.com/VoidedKN0X/NtfyCtrl-Linux) installed and switched on, FrigateCtrl doesn't keep running for the checks: NtfyCtrl's small service wakes it for each push or check.
 
 **Instant alerts with ntfy (optional).** Turn on **Instant alerts with ntfy** and copy the **push
 address** (a random topic on the ntfy server you choose, ntfy.sh by default). FrigateCtrl keeps one
@@ -264,8 +267,7 @@ lock screen, requiring the phone to be unlocked before a notification's buttons 
 offer that to apps; Snooze still needs FrigateCtrl unlocked when its lock is on), big pictures in
 notifications (Phosh shows the snapshot as the notification's icon), Android's notification
 permission and battery settings (Linux has neither; "Sound and importance" opens the phone's
-notification settings), a share sheet (Share opens the app chooser for the clip instead), and
-relaying two-way talk through a TURN server (only direct and STUN connections are used). **Colour from
+notification settings), and a share sheet (Share opens the app chooser for the clip instead). **Colour from
 wallpaper**: Phosh offers apps no wallpaper colours (Material You), so FrigateCtrl works its tones out
 from the accent colour chosen in the phone's settings (libadwaita's system accent) the same way Android
 does from its own colour. **The app icon** is the Android one on its dark tile: a
