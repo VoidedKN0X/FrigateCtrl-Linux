@@ -147,6 +147,52 @@ pub fn icon_text_button(icon: &str, text: &str, classes: &[&str]) -> gtk::Button
     b
 }
 
+/// The text of a menu's entry at large text: on two lines rather than wider than the window (such a menu loses its beginning or
+/// doesn't open at all), and a word that is too long alone in smaller letters.
+pub fn menu_text(l: &gtk::Label) {
+    use gtk::prelude::*;
+    let large = gtk::Settings::default().map_or(98304, |s| s.gtk_xft_dpi()).max(98304) as f64 / 98304.0;
+    if large < 1.1 {
+        return;
+    }
+    let room = (28.0 / large) as i32;
+    l.set_wrap(true);
+    l.set_wrap_mode(gtk::pango::WrapMode::Word);
+    l.set_natural_wrap_mode(gtk::NaturalWrapMode::None);
+    l.set_max_width_chars(room);
+    let longest = l.text().split_whitespace().map(|w| w.chars().count() as i32).max().unwrap_or(0);
+    if longest > room {
+        // (An address or a name without spaces still breaks.)
+        l.set_wrap_mode(gtk::pango::WrapMode::WordChar);
+        let small = gtk::pango::AttrList::new();
+        small.insert(gtk::pango::AttrFloat::new_scale(f64::max(room as f64 / longest as f64, 0.55)));
+        l.set_attributes(Some(&small));
+    }
+}
+
+/// An entry of a menu with an icon.
+pub fn menu_entry(icon: &str, text: &str) -> gtk::Button {
+    fn label(w: &gtk::Widget) -> Option<gtk::Label> {
+        let mut c = w.first_child();
+        while let Some(x) = c {
+            if let Some(l) = x.downcast_ref::<gtk::Label>().cloned().or_else(|| label(&x)) {
+                return Some(l);
+            }
+            c = x.next_sibling();
+        }
+        None
+    }
+    let b = icon_text_button(icon, text, &["flat"]);
+    if let Some(c) = b.child().and_then(|c| c.first_child()) {
+        c.set_halign(gtk::Align::Start);
+    }
+    if let Some(l) = label(b.upcast_ref()) {
+        l.set_xalign(0.0);
+        menu_text(&l);
+    }
+    b
+}
+
 /// The square button the Ctrl apps use for page actions.
 pub fn square(icon: &str, tooltip: &str) -> gtk::Button {
     let b = gtk::Button::from_icon_name(icon);

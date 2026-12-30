@@ -269,7 +269,7 @@ fn export_row(tab: &Rc<Tab>, e: &frigate::Export) -> gtk::Widget {
             items.push(("user-trash-symbolic", t("Delete"), 4));
         }
         for (icon, label, what) in items {
-            let b = util::icon_text_button(icon, label, &["flat"]);
+            let b = util::menu_entry(icon, label);
             if what == 4 {
                 b.add_css_class("error");
             }

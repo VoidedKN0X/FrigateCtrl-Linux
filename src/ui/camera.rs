@@ -498,6 +498,9 @@ fn build_stream_menu(s: &Rc<Screen>) {
     let col = util::vbox(2);
     for (i, st) in streams.iter().enumerate() {
         let b = gtk::Button::with_label(&st.label);
+        if let Some(l) = b.child().and_downcast::<gtk::Label>() {
+            util::menu_text(&l);
+        }
         b.add_css_class("flat");
         if i == s.stream_index() {
             b.add_css_class("heading");

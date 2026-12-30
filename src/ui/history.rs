@@ -1269,7 +1269,7 @@ fn event_row(h: &Rc<Hist>, r: &frigate::Review, d: &adw::Dialog, redraw: Rc<RefC
         ("frigate-cloud-upload-symbolic", t("Export on server"), 3),
     ];
     for (icon, label, what) in items {
-        let b = util::icon_text_button(icon, label, &["flat"]);
+        let b = util::menu_entry(icon, label);
         let (h2, r2, p2, d2, rd) = (h.clone(), r.clone(), pop.clone(), d.clone(), redraw.clone());
         b.connect_clicked(move |_| {
             p2.popdown();
