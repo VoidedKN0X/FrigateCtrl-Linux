@@ -463,6 +463,12 @@ pub async fn disable_since(at: u32) -> bool {
     turn_off(move || locks() == at).await
 }
 
+/// The keyring is open, or its question was answered (it stays up for two minutes).
+pub async fn keyring_opens() -> bool {
+    guard::ask_again();
+    guard::keyring(crate::app_id(), "lock-pepper", guard::Secret::Get).await.is_ok()
+}
+
 async fn turn_off(still: impl Fn() -> bool) -> bool {
     guard::ask_again();
     if !clear_mark().await {

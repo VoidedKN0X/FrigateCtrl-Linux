@@ -762,6 +762,10 @@ pub fn page(win: &Window, camera: &str, start_at: Option<f64>) -> adw::Navigatio
         tr2.append(b);
     }
     dock.append(&tr2);
+    // On a window of 360 px "+10s" and the buttons at the top were out of sight.
+    crate::ui::fit::when_sized(&dock, |d, width| {
+        if width < 380 { d.add_css_class("narrow") } else { d.remove_css_class("narrow") }
+    });
     let content = util::vbox(0);
     // Sideways the controls stand beside the video, which was a narrow strip above them.
     let picture = util::vbox(0);

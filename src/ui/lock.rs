@@ -636,7 +636,7 @@ fn lock_screen(win: &Window) -> gtk::Widget {
             let (w, p) = (w.clone(), p.clone());
             rt::spawn_local(async move {
                 let Some(pad) = p.upgrade() else { return };
-                if owner_agrees(&w, &pad).await {
+                if owner_agrees(&w, &pad).await && keyring_opens(&w, &pad).await {
                     reset(&w, p);
                 }
             });
@@ -672,6 +672,28 @@ async fn owner_agrees(win: &Window, pad: &Pad) -> bool {
         pad.to_top();
     }
     yes
+}
+
+/// The lock can only go when the keyring is open, and its password question can take two minutes: asked before anything is
+/// deleted. False: it stayed shut, or the app was unlocked meanwhile; nothing may be erased.
+async fn keyring_opens(win: &Window, pad: &Pad) -> bool {
+    pad.busy.set(true);
+    pad.say(t("Waiting for the keyring"), false);
+    pad.waits.set(true);
+    pad.bottom.set_sensitive(false);
+    let at = lock::locks();
+    let open = rt::run(lock::keyring_opens()).await;
+    pad.waits.set(false);
+    pad.bottom.set_sensitive(true);
+    pad.busy.set(lock::lockout_remaining() > 0.0);
+    if !cover::shown(win.widget()) || lock::locks() != at || !pad.root.is_mapped() {
+        return false;
+    }
+    if !open {
+        pad.say(t("This phone's keyring didn't answer, so nothing was changed. Try again."), true);
+        pad.to_top();
+    }
+    open
 }
 
 /// "Forgot PIN?" confirmed: written down first, then FrigateCtrl logs out, then the lock goes off.
