@@ -4,6 +4,14 @@ What changed in each release of FrigateCtrl for Linux, newest first. Every relea
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.FrigateCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.33 (2026-12-30)
+
+when you closed the question for the keyring's password, "Retry" under "Can't reach Frigate" did nothing. It now asks for the password once more.
+
+**Fixed:** a recording could stand still for good when you jumped to another place while it was being opened again after a dead connection.
+
+Checked on a PC with the phone's system and a made-up server: the keyring's password refused, "Retry", the password, and the cameras are there; 400 starts one after another, half of them with the app lock on and half on one processor core. On a Fairphone 6: updated from the last version with an app PIN, a wrong and the right PIN, five starts, and the menu of an event in German with large text. Not tried: a real finger on the screen.
+
 ## v1.0.32 (2026-12-30)
 
 when your sign-in is gone or can't be opened any more, the page has a "Log in" button. Before, there was only "Try again", which didn't help.
