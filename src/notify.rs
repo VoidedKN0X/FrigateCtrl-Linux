@@ -511,7 +511,7 @@ pub fn send_test(camera: Option<String>) {
     rt::spawn_local(async move {
         let cam = camera.clone().unwrap_or_else(|| "camera".into());
         let pic = match camera {
-            Some(c) => rt::run(async move { api().bytes(&frigate::latest_jpg(&c, 720)).await }).await,
+            Some(c) => rt::run(async move { api().bytes(&frigate::latest_jpg(&c, 720)).await.and_then(|b| crate::media::webp::to_texture_bytes(&b)) }).await,
             None => None,
         };
         let r = frigate::Review { id: format!("test-{}", prefs::now_s()), camera: cam, start: prefs::now_s() as f64, end: None, severity: "alert".into(), labels: vec!["person".into()], thumb_path: None, reviewed: false, detections: vec![] };

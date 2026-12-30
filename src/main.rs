@@ -9,6 +9,7 @@ mod haptic;
 mod i18n;
 #[allow(dead_code)]
 mod intact;
+mod picsize;
 mod media;
 mod notify;
 mod ntfyctrl;

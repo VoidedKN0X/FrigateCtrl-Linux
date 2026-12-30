@@ -437,6 +437,17 @@ impl Pad {
             self.room.add_child(&l);
         }
     }
+    /// Back to where the text is: on its side the page is longer than the window, and who had scrolled down to the last digits
+    /// saw neither the dots nor "Wrong PIN". (Once after a try and at a new step, never from the countdown: the page would go
+    /// up every second.)
+    fn to_top(&self) {
+        if let Some(v) = self.root.ancestor(gtk::Viewport::static_type()).and_downcast::<gtk::Viewport>() {
+            v.set_scroll_to_focus(false);
+            if let Some(a) = v.vadjustment() {
+                a.set_value(0.0);
+            }
+        }
+    }
     fn say(&self, text: &str, error: bool) {
         self.message.set_text(text);
         if error {
@@ -525,16 +536,19 @@ fn lock_screen(win: &Window) -> gtk::Widget {
                         pad.clear();
                         pad.say(t("Can't read the keyring. Unlock it and try again."), true);
                         crate::haptic::haptic(crate::app_id(), crate::haptic::FIRM);
+                        pad.to_top();
                     }
                     lock::PinResult::KeyGone => {
                         pad.clear();
                         pad.say(t("What this phone kept to check your PIN with is gone, so no PIN can be checked. Your PIN isn't wrong. \"Forgot PIN?\" starts over."), true);
                         crate::haptic::haptic(crate::app_id(), crate::haptic::FIRM);
+                        pad.to_top();
                     }
                     _ => {
                         pad.clear();
                         pad.say(t("Wrong PIN"), true);
                         crate::haptic::haptic(crate::app_id(), crate::haptic::FIRM);
+                        pad.to_top();
                         tick_lockout(&pad, normal);
                     }
                 }
@@ -639,6 +653,7 @@ async fn owner_agrees(win: &Window, pad: &Pad) -> bool {
     }
     if !yes {
         pad.say(t("Couldn't confirm it's you. Nothing was deleted."), true);
+        pad.to_top();
     }
     yes
 }
@@ -766,6 +781,7 @@ pub fn request(win: &Window, req: PinRequest, done: impl Fn(bool) + 'static) {
                 if !ok {
                     pad.clear();
                     pad.say(if req == PinRequest::Disable { t("This phone's keyring didn't answer, so nothing was changed. Try again.") } else { t("Couldn't save the PIN. Try again.") }, true);
+                    pad.to_top();
                     return;
                 }
                 // The app locked while the PIN was being changed: the lock stays.
@@ -820,16 +836,20 @@ pub fn request(win: &Window, req: PinRequest, done: impl Fn(bool) + 'static) {
                             } else {
                                 step.set(1);
                                 prompt(&p2);
+                                p2.to_top();
                             }
                         } else if r == lock::PinResult::Unavailable {
                             p2.say(t("Can't read the keyring. Unlock it and try again."), true);
                             crate::haptic::haptic(crate::app_id(), crate::haptic::FIRM);
+                            p2.to_top();
                         } else if r == lock::PinResult::KeyGone {
                             p2.say(t("What this phone kept to check your PIN with is gone, so no PIN can be checked. Your PIN isn't wrong. \"Forgot PIN?\" starts over."), true);
                             crate::haptic::haptic(crate::app_id(), crate::haptic::FIRM);
+                            p2.to_top();
                         } else {
                             p2.say(t("Wrong PIN"), true);
                             crate::haptic::haptic(crate::app_id(), crate::haptic::FIRM);
+                            p2.to_top();
                             let pr = prompt.clone();
                             let p3 = p2.clone();
                             tick_lockout(&p2, Rc::new(move || {
@@ -844,12 +864,14 @@ pub fn request(win: &Window, req: PinRequest, done: impl Fn(bool) + 'static) {
                         pad.clear();
                         pad.say(t("Too easy to guess. Try a less obvious PIN."), true);
                         crate::haptic::haptic(crate::app_id(), crate::haptic::FIRM);
+                        pad.to_top();
                         return;
                     }
                     first.replace(pin.to_string());
                     step.set(2);
                     pad.clear();
                     prompt(&pad);
+                    pad.to_top();
                 }
                 _ => {
                     if *first.borrow() != pin {
@@ -858,6 +880,7 @@ pub fn request(win: &Window, req: PinRequest, done: impl Fn(bool) + 'static) {
                         pad.clear();
                         pad.say(t("The PINs didn't match. Start again."), true);
                         crate::haptic::haptic(crate::app_id(), crate::haptic::FIRM);
+                        pad.to_top();
                         return;
                     }
                     let pin = pin.to_string();

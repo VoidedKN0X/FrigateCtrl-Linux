@@ -31,8 +31,11 @@ fn decode_webp(b: &[u8]) -> Option<gdk::Texture> {
 
 use gtk::prelude::*;
 
-/// A texture from JPEG, PNG or WebP bytes.
+/// A texture from JPEG, PNG or WebP bytes. (Only of a kind and a size that may be opened.)
 pub fn texture(b: &[u8]) -> Option<gdk::Texture> {
+    if !crate::picsize::sent_opens(b) {
+        return None;
+    }
     if is_webp(b) {
         return decode_webp(b);
     }
@@ -41,8 +44,6 @@ pub fn texture(b: &[u8]) -> Option<gdk::Texture> {
 
 /// Bytes a notification can show: JPEG/PNG as they are, WebP turned into PNG.
 pub fn to_texture_bytes(b: &[u8]) -> Option<Vec<u8>> {
-    if is_webp(b) {
-        return decode_webp(b).map(|t| t.save_to_png_bytes().to_vec());
-    }
-    gdk::Texture::from_bytes(&glib::Bytes::from(b)).ok().map(|_| b.to_vec())
+    let t = texture(b)?;
+    Some(if is_webp(b) { t.save_to_png_bytes().to_vec() } else { b.to_vec() })
 }
