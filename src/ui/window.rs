@@ -30,6 +30,8 @@ struct Inner {
     trust_prompt: Cell<bool>,
     /// [Window::keep_loading] is at it.
     loading: Cell<bool>,
+    /// [Window::load_now] is at it.
+    asking: Cell<bool>,
     refreshers: RefCell<Vec<std::rc::Weak<dyn Fn()>>>,
     /// Keeping the screen on while watching (Android's keepScreenOn).
     inhibit: Cell<u32>,
@@ -108,6 +110,7 @@ impl Window {
             tabs: RefCell::new(None),
             ready: Cell::new(false),
             loading: Cell::new(false),
+            asking: Cell::new(false),
             pending_route: RefCell::new(None),
             trust_prompt: Cell::new(false),
             refreshers: RefCell::new(vec![]),
@@ -283,6 +286,24 @@ impl Window {
             }
             this.0.loading.set(false);
             if session::configured() && !crate::ui::lock::is_locked() {
+                this.refresh_all();
+                crate::notify::check_now(None);
+            }
+        });
+    }
+
+    /// "Retry" by hand while the keyring hasn't said what the saved login is: it is asked at once, also when its question was
+    /// refused before ([keep_loading] may only try again in a minute).
+    pub fn load_now(&self) {
+        if !(session::silent() || session::unsaved()) || self.0.asking.replace(true) {
+            return;
+        }
+        crate::data::guard::ask_again();
+        let this = self.clone();
+        rt::spawn_local(async move {
+            let known = rt::run(session::load()).await;
+            this.0.asking.set(false);
+            if known && session::configured() && !crate::ui::lock::is_locked() {
                 this.refresh_all();
                 crate::notify::check_now(None);
             }

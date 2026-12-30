@@ -122,10 +122,15 @@ pub fn button(text: &str, classes: &[&str]) -> gtk::Button {
     b
 }
 
-/// "Retry": also a password that was refused goes out once more.
+/// "Retry": also a password that was refused goes out once more, and a keyring whose question was refused is asked again.
 pub fn retry() -> gtk::Button {
     let b = button(t("Retry"), &["suggested-action", "big-button"]);
-    b.connect_clicked(|_| crate::refused::start_anew());
+    b.connect_clicked(|_| {
+        crate::refused::start_anew();
+        if let Some(w) = super::window::Window::current() {
+            w.load_now();
+        }
+    });
     b
 }
 

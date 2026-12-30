@@ -87,13 +87,6 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
-    <release version="1.0.32" date="2026-12-30">
-      <description>
-        <p>A PIN typed while the phone asks for the keyring's password now says "Waiting for the keyring", and FrigateCtrl opens by itself after the answer.</p>
-        <p>At the largest text size the menu of an event (mark, save, share, export) opens again; in German nothing showed when you tapped it. Its lines now wrap instead of being wider than the screen.</p>
-      </description>
-      <url type="details">https://github.com/VoidedKN0X/FrigateCtrl-Linux/releases/tag/v1.0.32</url>
-    </release>
     <release version="1.0.31" date="2026-12-30">
       <description>
         <p>A damaged camera picture could keep the processor busy for minutes: such a picture is now left out, also from the notification (seen on a PC with the phone's system, not on a phone). On its side, the page for your PIN goes back to its top after a wrong PIN, so you see "Wrong PIN".</p>
