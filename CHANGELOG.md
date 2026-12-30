@@ -4,6 +4,10 @@ What changed in each release of FrigateCtrl for Linux, newest first. Every relea
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.FrigateCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.31 (2026-12-30)
+
+A damaged camera picture could keep the processor busy for minutes: such a picture is now left out, also from the notification (seen on a PC with the phone's system, not on a phone). On its side, the page for your PIN goes back to its top after a wrong PIN, so you see "Wrong PIN".
+
 ## v1.0.30 (2026-12-29)
 
 At twice the text size FrigateCtrl's pages fit: camera names, page titles and headings take two lines instead of ending in "…", and a setting's value stands under its name. Motion search has its choice of hours back, and with the phone on its side you can scroll to it and to "Search". The live wall shows two cameras beside each other on its side and whole portrait cameras. Locked with the phone on its side, the lock page starts at its top. With a real keyboard, Enter on the lock page gives your PIN. "Forgot PIN?" says what it waits for, and does nothing when FrigateCtrl was opened or locked again in the meantime.
