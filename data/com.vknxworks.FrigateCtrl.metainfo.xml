@@ -87,6 +87,13 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.34" date="2026-12-30">
+      <description>
+        <p>When the phone's keyring stayed shut, what FrigateCtrl keeps on the phone could already be erased although the app lock stayed on. Now nothing is erased until the keyring is open.</p>
+        <p>At a width of 360 points the history and the exports were a little wider than the screen. They now fit.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/FrigateCtrl-Linux/releases/tag/v1.0.34</url>
+    </release>
     <release version="1.0.33" date="2026-12-30">
       <description>
         <p>When you closed the question for the keyring's password, "Retry" under "Can't reach Frigate" did nothing. It now asks for the password once more.</p>
