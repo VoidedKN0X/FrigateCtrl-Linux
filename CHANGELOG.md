@@ -6,7 +6,7 @@ This file follows the release list in the app's AppStream metadata (`data/com.vk
 
 ## v1.0.33 (2026-12-30)
 
-when you closed the question for the keyring's password, "Retry" under "Can't reach Frigate" did nothing. It now asks for the password once more.
+**Fixed:** when you closed the question for the keyring's password, "Retry" under "Can't reach Frigate" did nothing. It now asks for the password once more.
 
 **Fixed:** a recording could stand still for good when you jumped to another place while it was being opened again after a dead connection.
 
@@ -14,7 +14,7 @@ Checked on a PC with the phone's system and a made-up server: the keyring's pass
 
 ## v1.0.32 (2026-12-30)
 
-when your sign-in is gone or can't be opened any more, the page has a "Log in" button. Before, there was only "Try again", which didn't help.
+**Better:** when your sign-in is gone or can't be opened any more, the page has a "Log in" button. Before, there was only "Try again", which didn't help.
 
 **Fixed:** a PIN typed while the phone asks for the keyring's password now says "Waiting for the keyring", and FrigateCtrl opens by itself after the answer.
 
@@ -44,7 +44,7 @@ Checked on a PC with the phone's system, a made-up Frigate server and a stand-in
 
 ## v1.0.28 (2026-12-29)
 
-With the keyboard open or the phone on its side, the field you are typing in stays in sight. This goes for the server's address, user name and password, and for renaming an export. In very low windows a field could disappear below the edge. Long menus and questions scroll to their last line there, so their buttons can always be reached.
+**Fixed:** With the keyboard open or the phone on its side, the field you are typing in stays in sight. This goes for the server's address, user name and password, and for renaming an export. In very low windows a field could disappear below the edge. Long menus and questions scroll to their last line there, so their buttons can always be reached.
 
 Checked on a PC with the phone's system and a made-up Frigate server: typing in windows down to 124 points high at normal and twice the text size, all pages upright, on their side and in low windows, scrolling, tapping, dragging the timeline and marking events with a made-up finger, the app lock with a wrong and a right PIN and during a PIN change, and 100 starts in a row. Checked on a Fairphone 6, also with a made-up server: the update from 1.0.27 with an app PIN, changing the PIN, opening a camera, playing the history and marking an event with a swipe. Not tried: a real Frigate server, a real finger on the fingerprint reader, and turning the phone itself.
 
@@ -58,27 +58,27 @@ Checked on a PC with the phone's system and a made-up Frigate server: typing in 
 
 ## v1.0.25 (2026-12-27)
 
-A password that Frigate refused is no longer sent again by itself, also not by the checks in the background: you are told once, and "Retry" or opening the app sends it once more. Before, it could go out again at every request, which can block your address or account. Several requests at once now lead to one login instead of one each. The page of a proxy or of a Wi-Fi that wants a sign-in is no longer taken for a refusal by Frigate; the app says that something else answered. When a saved login is damaged, the app says so and offers to log in again. When the app lock comes on while your PIN is being checked or while "Turn off app lock" is still at work, the lock now stays on and the PIN is asked again; before, the lock could go off anyway (found by reading the code). Unlocking with your fingerprint: the app asks for your finger on every lock while it is in front, stops asking when you leave it, and tries once more when another program has the reader. When you leave Settings while it asks for your finger to turn this on, it stays off. After this update the app asks for your PIN once before your fingerprint opens it again. An open menu of an export no longer closes by itself when the list refreshes (found by reading the code), and holding a button for a moment meanwhile still counts as a tap. The account button has a name for screen readers. Short messages at the bottom are no longer broken inside a word, and long ones stay inside their frame. With very large text, pages are no longer wider than the screen: long words go on a second line. The page to pick a date is in your phone's language, has arrows for the year, and fits the screen in large text. Checked with a stand-in server on a Fairphone 6 and on a PC with the phone's system; the fingerprint only with a stand-in reader, not with a real finger. A real Frigate server hasn't been tried.
+**Fixed:** A password that Frigate refused is no longer sent again by itself, also not by the checks in the background: you are told once, and "Retry" or opening the app sends it once more. Before, it could go out again at every request, which can block your address or account. Several requests at once now lead to one login instead of one each. The page of a proxy or of a Wi-Fi that wants a sign-in is no longer taken for a refusal by Frigate; the app says that something else answered. When a saved login is damaged, the app says so and offers to log in again. When the app lock comes on while your PIN is being checked or while "Turn off app lock" is still at work, the lock now stays on and the PIN is asked again; before, the lock could go off anyway (found by reading the code). Unlocking with your fingerprint: the app asks for your finger on every lock while it is in front, stops asking when you leave it, and tries once more when another program has the reader. When you leave Settings while it asks for your finger to turn this on, it stays off. After this update the app asks for your PIN once before your fingerprint opens it again. An open menu of an export no longer closes by itself when the list refreshes (found by reading the code), and holding a button for a moment meanwhile still counts as a tap. The account button has a name for screen readers. Short messages at the bottom are no longer broken inside a word, and long ones stay inside their frame. With very large text, pages are no longer wider than the screen: long words go on a second line. The page to pick a date is in your phone's language, has arrows for the year, and fits the screen in large text. Checked with a stand-in server on a Fairphone 6 and on a PC with the phone's system; the fingerprint only with a stand-in reader, not with a real finger. A real Frigate server hasn't been tried.
 
 ## v1.0.24 (2026-12-26)
 
-After a tap on a switch in Notifications, such as "Alerts while locked", that page could disappear and the start page showed instead; now the page stays, at the same place. FrigateCtrl now says so when something can't be saved, for example because the phone's storage is full: a setting, settings read from a file, or "Snooze 1 h" on a notification. With a full phone, your login could stay readable without the PIN although "Alerts while locked" said Off, until the next unlock (found by reading the code); now that switch goes back when it can't be saved, and your login stays encrypted the way the switch says. Tried on a Fairphone 6 with a stand-in Frigate server and a made-up login.
+**Fixed:** After a tap on a switch in Notifications, such as "Alerts while locked", that page could disappear and the start page showed instead; now the page stays, at the same place. FrigateCtrl now says so when something can't be saved, for example because the phone's storage is full: a setting, settings read from a file, or "Snooze 1 h" on a notification. With a full phone, your login could stay readable without the PIN although "Alerts while locked" said Off, until the next unlock (found by reading the code); now that switch goes back when it can't be saved, and your login stays encrypted the way the switch says. Tried on a Fairphone 6 with a stand-in Frigate server and a made-up login.
 
 ## v1.0.23 (2026-12-26)
 
-With fingerprint unlock on, you can type your PIN while FrigateCtrl waits for your finger. Before, the number keys did nothing for up to 30 seconds. Turning on fingerprint unlock asks for your PIN first. Tried on the phone with a stand-in server and a stand-in reader, not with a real finger: the PIN while waiting for a finger, a wrong PIN, Cancel, and the update from 1.0.22 with a PIN.
+**Fixed:** With fingerprint unlock on, you can type your PIN while FrigateCtrl waits for your finger. Before, the number keys did nothing for up to 30 seconds. Turning on fingerprint unlock asks for your PIN first. Tried on the phone with a stand-in server and a stand-in reader, not with a real finger: the PIN while waiting for a finger, a wrong PIN, Cancel, and the update from 1.0.22 with a PIN.
 
 ## v1.0.22 (2026-12-26)
 
-With a proxy set on the phone (http_proxy), recordings didn't play and showed "Playback error": the app hands them to its player through an address on the phone itself, and that went to the proxy too. Seen on a phone with 1.0.21; in this version a recording plays, pauses and jumps with the same setting. Exports and previews are played the same way, but weren't tried with a proxy. A jump in a recording now gets up to 10 seconds, instead of 5, before the player starts again at the new place, so a slow server isn't taken for a stuck one (not tried with a slow server). Tried with a stand-in server and made-up recordings, not with a real Frigate.
+**Fixed:** With a proxy set on the phone (http_proxy), recordings didn't play and showed "Playback error": the app hands them to its player through an address on the phone itself, and that went to the proxy too. Seen on a phone with 1.0.21; in this version a recording plays, pauses and jumps with the same setting. Exports and previews are played the same way, but weren't tried with a proxy. A jump in a recording now gets up to 10 seconds, instead of 5, before the player starts again at the new place, so a slow server isn't taken for a stuck one (not tried with a slow server). Tried with a stand-in server and made-up recordings, not with a real Frigate.
 
 ## v1.0.21 (2026-12-25)
 
-Two jumps close together in a recording no longer stop it. In 1.0.20 one tap on the timeline while a recording plays could be enough: the picture then stood still for good. In 1.0.19 two quick taps on "-10s" could hang the whole app. Jumps now go one after the other, and of those that wait only the newest is done. Tried on a phone with a made-up recording, three starts: a tap on the timeline, a quick double "-10s", dragging the timeline, and leaving the page during a jump. It played on each time, and also after opening the page again (two starts). Not tried with a real Frigate server.
+**Fixed:** Two jumps close together in a recording no longer stop it. In 1.0.20 one tap on the timeline while a recording plays could be enough: the picture then stood still for good. In 1.0.19 two quick taps on "-10s" could hang the whole app. Jumps now go one after the other, and of those that wait only the newest is done. Tried on a phone with a made-up recording, three starts: a tap on the timeline, a quick double "-10s", dragging the timeline, and leaving the page during a jump. It played on each time, and also after opening the page again (two starts). Not tried with a real Frigate server.
 
 ## v1.0.20 (2026-12-25)
 
-A damaged settings, server or lock file is now kept under another name and you are told once; it used to be treated as empty. If the lock can't be read, the app asks for the lock first. After turning the app lock on or off you see the settings again; the page before them could show instead. Logging out says so when nothing could be saved, and you stay signed in. A sound service that doesn't answer no longer freezes the app while you watch a camera. The PIN keys stay where they are when a message appears. The phone gives a short vibration on PIN keys, tabs and switches, as in the Android app.
+**Fixed:** A damaged settings, server or lock file is now kept under another name and you are told once; it used to be treated as empty. If the lock can't be read, the app asks for the lock first. After turning the app lock on or off you see the settings again; the page before them could show instead. Logging out says so when nothing could be saved, and you stay signed in. A sound service that doesn't answer no longer freezes the app while you watch a camera. The PIN keys stay where they are when a message appears. The phone gives a short vibration on PIN keys, tabs and switches, as in the Android app.
 
 ## v1.0.19 (2026-12-25)
 
@@ -86,7 +86,7 @@ Live view kept streaming from your server while FrigateCtrl was locked or behind
 
 ## v1.0.18 (2026-12-24)
 
-the app lock now covers everything of FrigateCtrl, open dialogs included. After unlocking, what was open is still there.
+**Fixed:** the app lock now covers everything of FrigateCtrl, open dialogs included. After unlocking, what was open is still there.
 Fixed: opening a menu no longer counts as leaving the app, so it doesn't lock FrigateCtrl.
 Fixed: FrigateCtrl tries all addresses a server name has side by side, so one that doesn't answer no longer holds up the others.
 Fixed: Settings stays open after you turn the app lock on or off.
