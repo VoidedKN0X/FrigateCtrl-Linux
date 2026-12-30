@@ -514,6 +514,7 @@
 "You're logged out, but the app lock is still on: this phone's keyring didn't answer.": "Je bent uitgelogd, maar de app-vergrendeling staat nog aan: de sleutelbos van deze telefoon gaf geen antwoord.",
 "Your Frigate server: its address may be missing. Log in again if FrigateCtrl asks for it.": "Je Frigate-server: het adres kan ontbreken. Log opnieuw in als FrigateCtrl erom vraagt.",
 "Settings: some are back to what they were at the start. Check them, notifications too.": "Instellingen: sommige staan weer zoals in het begin. Kijk ze na, ook die voor meldingen.",
+"Log in": "Aanmelden",
 "Alerts: which ones were already shown may be gone, so one may come twice.": "Meldingen: welke al getoond zijn, kan weg zijn, dus er kan er een dubbel komen.",
 "The server sent this change on to another address ({host}), so it wasn't carried out. Check the server address in FrigateCtrl.": "De server stuurde deze wijziging door naar een ander adres ({host}), dus ze is niet uitgevoerd. Controleer het serveradres in FrigateCtrl."
 }

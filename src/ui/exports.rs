@@ -132,7 +132,7 @@ fn draw(tab: &Rc<Tab>) {
         Some(_) if running > 0 => pf(running, "{a0} export being made", "{a0} exports being made", &[("a0", &running as &dyn std::fmt::Display)]),
         Some(l) => pf(l.len() as i64, "{a0} export on the server", "{a0} exports on the server", &[("a0", &l.len() as &dyn std::fmt::Display)]),
     };
-    tab.sub.append(&util::line(&status, &["mono", if err.is_some() { "error" } else { "dim-label" }]));
+    tab.sub.append(&util::lines(&status, &["mono", if err.is_some() { "error" } else { "dim-label" }]));
     let Some(list) = list else {
         if let Some(e) = err {
             let l = util::label(&e, &["error"]);
@@ -223,8 +223,8 @@ fn export_row(tab: &Rc<Tab>, e: &frigate::Export) -> gtk::Widget {
     name.set_ellipsize(gtk::pango::EllipsizeMode::End);
     col.append(&name);
     let when = util::label(&format!("{} · {}", session::pretty(&e.camera), if e.date > 0.0 { util::fmt_time(e.date, "%a %e %b %H:%M").replace("  ", " ") } else { String::new() }), &["mono", "caption", "dim-label"]);
-    // On two lines rather than without its time.
-    when.set_lines(2);
+    // On more lines rather than without its time.
+    when.set_lines(3);
     when.set_ellipsize(gtk::pango::EllipsizeMode::End);
     col.append(&when);
     let busy = tab.busy.borrow().as_deref() == Some(e.id.as_str());
@@ -237,7 +237,7 @@ fn export_row(tab: &Rc<Tab>, e: &frigate::Export) -> gtk::Widget {
         (_, Some(p)) => progress_label(p),
         _ => t("Ready").to_string(),
     };
-    let sl = util::line(&text.to_uppercase(), &["ctrl-label", if e.in_progress || dl.is_some() { "accent" } else { "dim-label" }]);
+    let sl = util::lines(&text.to_uppercase(), &["ctrl-label", if e.in_progress || dl.is_some() { "accent" } else { "dim-label" }]);
     // The spare width goes to the label: at exactly its natural width the letter-spaced text gets cut.
     sl.set_hexpand(true);
     st.append(&sl);
@@ -483,9 +483,9 @@ pub fn watch_bar(holder: &gtk::Box, id: String, _camera: String) {
     let row = util::hbox(8);
     let col = util::vbox(0);
     col.set_hexpand(true);
-    col.append(&util::line(&t("Export on server").to_uppercase(), &["ctrl-label"]));
+    col.append(&util::lines(&t("Export on server").to_uppercase(), &["ctrl-label"]));
     let status = util::label(&progress_label(&frigate::ExportProgress::Unknown), &[]);
-    status.set_lines(2);
+    status.set_lines(3);
     status.set_ellipsize(gtk::pango::EllipsizeMode::End);
     col.append(&status);
     row.append(&col);

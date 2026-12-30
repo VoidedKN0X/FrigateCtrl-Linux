@@ -75,6 +75,11 @@ fn rejected() -> String {
     t("Session expired — log in again").into()
 }
 
+/// [error] says that only a new login helps.
+pub fn login_wanted(error: &str) -> bool {
+    !crate::data::session::silent() && (crate::data::session::damaged() || error == t("Session expired — log in again"))
+}
+
 /// While the keyring doesn't answer, or the saved login can't be opened any more: that, never "not signed in".
 fn unread() -> Option<String> {
     if crate::data::session::damaged() {

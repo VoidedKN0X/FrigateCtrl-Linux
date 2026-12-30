@@ -72,6 +72,32 @@ pub fn line(text: &str, classes: &[&str]) -> gtk::Label {
     l
 }
 
+/// Up to three lines when there is no room for one (large text).
+pub fn lines(text: &str, classes: &[&str]) -> gtk::Label {
+    let l = label(text, classes);
+    l.set_lines(3);
+    l.set_ellipsize(gtk::pango::EllipsizeMode::End);
+    l
+}
+
+/// A name with its value at the end of the line, or below it when there is no room for both. `outer`: what stands around them.
+pub fn name_and_value(name: &gtk::Label, value: &gtk::Label, outer: i32) -> gtk::Box {
+    let b = hbox(10);
+    b.set_hexpand(true);
+    name.set_hexpand(true);
+    b.append(name);
+    b.append(value);
+    let (n, v) = (name.downgrade(), value.downgrade());
+    crate::ui::fit::when_sized(&b, move |b, width| {
+        let (Some(n), Some(v)) = (n.upgrade(), v.upgrade()) else { return };
+        let wide = |l: &gtk::Label| l.measure(gtk::Orientation::Horizontal, -1).1;
+        let below = wide(&n) + wide(&v) + 10 > width - outer;
+        b.set_orientation(if below { gtk::Orientation::Vertical } else { gtk::Orientation::Horizontal });
+        b.set_spacing(if below { 0 } else { 10 });
+    });
+    b
+}
+
 pub fn vbox(spacing: i32) -> gtk::Box {
     gtk::Box::new(gtk::Orientation::Vertical, spacing)
 }
@@ -580,8 +606,7 @@ pub fn copy(text: &str) {
 
 /// The mono, upper-case label of the Ctrl apps (section titles, small status lines).
 pub fn section_label(text: &str) -> gtk::Label {
-    let l = line(&text.to_uppercase(), &["ctrl-label"]);
-    l
+    lines(&text.to_uppercase(), &["ctrl-label"])
 }
 
 /// A Ctrl card (22 px corners, surface colour, hairline border).
@@ -637,14 +662,7 @@ pub fn wordmark() -> gtk::Label {
 pub fn hero(label: &str, trailing: &str, content: &impl IsA<gtk::Widget>) -> gtk::Box {
     let b = vbox(14);
     b.add_css_class("hero-card");
-    let top = hbox(8);
-    let l = line(label, &["ctrl-label", "strong"]);
-    l.set_hexpand(true);
-    top.append(&l);
-    let tr = line(trailing, &["ctrl-label", "strong"]);
-    tr.set_ellipsize(gtk::pango::EllipsizeMode::None);
-    top.append(&tr);
-    b.append(&top);
+    b.append(&name_and_value(&lines(label, &["ctrl-label", "strong"]), &lines(trailing, &["ctrl-label", "strong"]), 40));
     b.append(content);
     b
 }
@@ -842,4 +860,35 @@ fn wrap_title(w: &gtk::Widget) {
         }
         c = ch.next_sibling();
     }
+}
+
+/// Smaller letters when the widest word of `l` is wider than `room`.
+pub fn word_fits(l: &gtk::Label, room: i32) {
+    l.set_attributes(None);
+    l.set_wrap_mode(gtk::pango::WrapMode::Word);
+    let mut scale = 1.0;
+    for _ in 0..3 {
+        let word = l.measure(gtk::Orientation::Horizontal, -1).0;
+        if word <= room || room <= 0 {
+            break;
+        }
+        scale = f64::max(scale * room as f64 / word as f64 * 0.98, 0.65);
+        let small = gtk::pango::AttrList::new();
+        small.insert(gtk::pango::AttrFloat::new_scale(scale));
+        l.set_attributes(Some(&small));
+    }
+    l.set_wrap_mode(gtk::pango::WrapMode::WordChar);
+}
+
+/// The name in the tab bar's pill: smaller letters when the bar, with the icons beside it, would be wider than the window.
+pub fn tab_fits(bar: &gtk::Box, name: &gtk::Label) {
+    let bar = bar.downgrade();
+    crate::ui::fit::when_sized(name, move |l, width| {
+        let Some(bar) = bar.upgrade() else { return };
+        l.set_attributes(None);
+        l.set_ellipsize(gtk::pango::EllipsizeMode::None);
+        let wide = |w: &gtk::Widget| w.measure(gtk::Orientation::Horizontal, -1).0;
+        word_fits(l, width - 16 - (wide(bar.upcast_ref()) - wide(l.upcast_ref())));
+        l.set_ellipsize(gtk::pango::EllipsizeMode::End);
+    });
 }

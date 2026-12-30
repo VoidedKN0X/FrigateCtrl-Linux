@@ -232,6 +232,8 @@ struct Pad {
     bottom: gtk::Box,
     pin: RefCell<String>,
     busy: Cell<bool>,
+    /// A PIN is being checked and the keyring takes its time: the message says so, whatever the fingerprint reader reports.
+    waits: Cell<bool>,
     min_dots: Cell<usize>,
     on_digit: RefCell<Option<Rc<dyn Fn(&str)>>>,
     on_confirm: RefCell<Option<Rc<dyn Fn(&str)>>>,
@@ -294,7 +296,7 @@ impl Pad {
         confirm.update_state(&[gtk::accessible::State::Hidden(true)]);
         let bottom = util::vbox(4);
         bottom.set_halign(gtk::Align::Center);
-        let pad = Rc::new(Pad { root: root.clone(), message, room, dots, confirm: confirm.clone(), finger: finger.clone(), bottom: bottom.clone(), pin: RefCell::new(String::new()), busy: Cell::new(false), min_dots: Cell::new(lock::PIN_MIN), on_digit: RefCell::new(None), on_confirm: RefCell::new(None) });
+        let pad = Rc::new(Pad { root: root.clone(), message, room, dots, confirm: confirm.clone(), finger: finger.clone(), bottom: bottom.clone(), pin: RefCell::new(String::new()), busy: Cell::new(false), waits: Cell::new(false), min_dots: Cell::new(lock::PIN_MIN), on_digit: RefCell::new(None), on_confirm: RefCell::new(None) });
         for d in 0..10 {
             let b = gtk::Button::with_label(&d.to_string());
             b.add_css_class("pin-key");
@@ -449,6 +451,9 @@ impl Pad {
         }
     }
     fn say(&self, text: &str, error: bool) {
+        if self.waits.get() {
+            return;
+        }
         self.message.set_text(text);
         if error {
             self.message.add_css_class("error");
@@ -520,7 +525,18 @@ fn lock_screen(win: &Window) -> gtk::Widget {
             let pin = pin.to_string();
             let (w, normal) = (w.clone(), normal.clone());
             rt::spawn_local(async move {
-                let r = rt::run(async move { lock::unlock_with_pin(&pin).await }).await;
+                let mut check = Box::pin(rt::run(async move { lock::unlock_with_pin(&pin).await }));
+                let r = match glib::future_with_timeout(std::time::Duration::from_secs(3), &mut check).await {
+                    Ok(r) => r,
+                    // Its password question may be up for two minutes: the page says what it waits for.
+                    Err(_) => {
+                        pad.say(t("Waiting for the keyring"), false);
+                        pad.waits.set(true);
+                        let r = check.await;
+                        pad.waits.set(false);
+                        r
+                    }
+                };
                 pad.busy.set(false);
                 match r {
                     lock::PinResult::Ok if !is_locked() => {} // The finger was first.

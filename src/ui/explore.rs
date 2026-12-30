@@ -344,8 +344,8 @@ fn object_row(ex: &Rc<Ex>, o: &frigate::Tracked) -> gtk::Widget {
     for s in o.known_as() {
         name = format!("{name} · {s}");
     }
-    col.append(&util::line(&name, &["heading"]));
-    col.append(&util::line(&session::pretty(&o.camera), &["mono", "caption", "dim-label"]));
+    col.append(&util::lines(&name, &["heading"]));
+    col.append(&util::lines(&session::pretty(&o.camera), &["mono", "caption", "dim-label"]));
     let mut parts = vec![time_text(o.start)];
     if let Some(s) = o.score {
         parts.push(f("{a0}%", &[("a0", &((s * 100.0) as i64).clamp(0, 100) as &dyn std::fmt::Display)]));
@@ -353,7 +353,7 @@ fn object_row(ex: &Rc<Ex>, o: &frigate::Tracked) -> gtk::Widget {
     if o.end.is_none() {
         parts.push(t("Still going on").to_string());
     }
-    col.append(&util::line(&parts.join(t(" · ")), &["mono", "caption", "dim-label"]));
+    col.append(&util::lines(&parts.join(t(" · ")), &["mono", "caption", "dim-label"]));
     row.append(&col);
     let (e2, o2) = (ex.clone(), o.clone());
     util::clickable(&row, move || object_sheet(&e2, &o2));

@@ -195,7 +195,7 @@ fn show_results(ms: &Rc<Ms>, st: &frigate::MotionStatus, error: Option<String>) 
     for hit in &st.hits {
         let row = util::hbox(8);
         row.add_css_class("hit-row");
-        let tl = util::line(util::fmt_time(hit.time, "%e %b %Y %H:%M:%S").trim(), &["mono"]);
+        let tl = util::lines(util::fmt_time(hit.time, "%e %b %Y %H:%M:%S").trim(), &["mono"]);
         tl.set_hexpand(true);
         row.append(&tl);
         row.append(&util::line(&f("{a0}% changed", &[("a0", &(hit.change as i64).clamp(0, 100) as &dyn std::fmt::Display)]), &["mono", "dim-label"]));

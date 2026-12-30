@@ -139,10 +139,8 @@ fn stat_row(label: &str, value: &str, warn: bool) -> gtk::Box {
     r.set_size_request(-1, 36);
     let mut c = label.chars();
     let label = c.next().map(|x| x.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default();
-    let l = util::line(&label, &["stat-name"]);
-    l.set_hexpand(true);
-    r.append(&l);
-    r.append(&util::line(value, &["mono", if warn { "detection-text" } else { "dim-label" }]));
+    let v = util::lines(value, &["mono", if warn { "detection-text" } else { "dim-label" }]);
+    r.append(&util::name_and_value(&util::lines(&label, &["stat-name"]), &v, 96));
     r.append(&util::dot(if warn { "detection-dot" } else { "accent-dot" }));
     r
 }
@@ -150,12 +148,8 @@ fn stat_row(label: &str, value: &str, warn: bool) -> gtk::Box {
 fn meter(label: &str, percent: Option<f64>, detail: Option<String>) -> Option<gtk::Box> {
     let p = percent?.clamp(0.0, 100.0);
     let b = util::vbox(6);
-    let top = util::hbox(8);
-    let l = util::line(label, &["stat-name"]);
-    l.set_hexpand(true);
-    top.append(&l);
-    top.append(&util::line(&detail.unwrap_or_else(|| format!("{} %", util::fmt1(p))), &["mono", "dim-label"]));
-    b.append(&top);
+    let v = util::lines(&detail.unwrap_or_else(|| format!("{} %", util::fmt1(p))), &["mono", "dim-label"]);
+    b.append(&util::name_and_value(&util::lines(label, &["stat-name"]), &v, 76));
     let bar = gtk::LevelBar::for_interval(0.0, 100.0);
     bar.set_value(p);
     bar.add_css_class("meter");
@@ -187,7 +181,7 @@ fn draw(h: &Rc<Health>) {
         (_, None) => t("Loading…"),
         _ => t("Live · refreshes every 5 s"),
     };
-    h.sub.append(&util::line(status, &["mono", if err.is_some() { "error" } else { "dim-label" }]));
+    h.sub.append(&util::lines(status, &["mono", if err.is_some() { "error" } else { "dim-label" }]));
     let Some(s) = stats else {
         match err {
             Some(e) => {
@@ -208,7 +202,7 @@ fn draw(h: &Rc<Health>) {
     n.set_xalign(0.0);
     n.add_css_class("hero-number");
     hero.append(&n);
-    hero.append(&util::line(&f("Up {a0}", &[("a0", &duration(service.i("uptime")) as &dyn std::fmt::Display)]), &["mono", "on-accent"]));
+    hero.append(&util::lines(&f("Up {a0}", &[("a0", &duration(service.i("uptime")) as &dyn std::fmt::Display)]), &["mono", "on-accent"]));
     if !latest.is_empty() && latest != "disabled" && !version.is_empty() && !version.starts_with(&latest) && latest.chars().next().map(|c| c.is_ascii_digit()).unwrap_or(false) {
         let r = util::hbox(6);
         r.append(&gtk::Image::from_icon_name("software-update-available-symbolic"));

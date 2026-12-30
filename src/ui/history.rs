@@ -695,7 +695,7 @@ pub fn page(win: &Window, camera: &str, start_at: Option<f64>) -> adw::Navigatio
     readout.set_margin_end(12);
     let rl = util::vbox(0);
     rl.set_hexpand(true);
-    let date_label = util::line("", &["ctrl-label"]);
+    let date_label = util::lines("", &["ctrl-label"]);
     rl.append(&date_label);
     let tr = util::hbox(0);
     let time_label = gtk::Label::new(None);
@@ -1247,9 +1247,9 @@ fn event_row(h: &Rc<Hist>, r: &frigate::Review, d: &adw::Dialog, redraw: Rc<RefC
     }
     let mut c = labels.chars();
     let labels = c.next().map(|x| x.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default();
-    col.append(&util::line(&labels, &[if r.reviewed { "dim-label" } else { "heading" }]));
+    col.append(&util::lines(&labels, &[if r.reviewed { "dim-label" } else { "heading" }]));
     let dur = r.end.map(|e| format!("{} s", (e - r.start) as i64)).unwrap_or_else(|| t("ongoing").to_string());
-    col.append(&util::line(&f("{a0} · {a1}", &[("a0", &util::fmt_time(r.start, "%a %H:%M:%S") as &dyn std::fmt::Display), ("a1", &dur as &dyn std::fmt::Display)]), &["mono", "caption", "dim-label"]));
+    col.append(&util::lines(&f("{a0} · {a1}", &[("a0", &util::fmt_time(r.start, "%a %H:%M:%S") as &dyn std::fmt::Display), ("a1", &dur as &dyn std::fmt::Display)]), &["mono", "caption", "dim-label"]));
     let st = util::hbox(6);
     let cls = if r.reviewed { "inactive-dot" } else if r.is_alert() { "alert-dot" } else { "detection-dot" };
     st.append(&util::dot(cls));

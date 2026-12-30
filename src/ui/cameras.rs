@@ -93,6 +93,14 @@ pub fn view(win: &Window) -> gtk::Widget {
                         }
                     });
                     b.append(&r);
+                    // The login is gone (or can't be opened any more): trying again doesn't bring it back.
+                    if crate::api::login_wanted(e) {
+                        r.remove_css_class("suggested-action");
+                        let l = util::button(t("Log in"), &["suggested-action", "big-button"]);
+                        let w = win.clone();
+                        l.connect_clicked(move |_| w.show_setup(true));
+                        b.insert_child_after(&l, Some(&el));
+                    }
                     body.append(&b);
                 } else {
                     body.append(&util::spinner());
