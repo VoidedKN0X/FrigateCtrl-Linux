@@ -4,6 +4,18 @@ What changed in each release of FrigateCtrl for Linux, newest first. Every relea
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.FrigateCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.32 (2026-12-30)
+
+when your sign-in is gone or can't be opened any more, the page has a "Log in" button. Before, there was only "Try again", which didn't help.
+
+**Fixed:** a PIN typed while the phone asks for the keyring's password now says "Waiting for the keyring", and FrigateCtrl opens by itself after the answer.
+
+**Fixed:** at the largest text size the menu of an event (mark, save, share, export) opens again; in German nothing showed when you tapped it. Its lines now wrap instead of being wider than the screen.
+
+**Better with large text:** names, times and values go on in a second or third line instead of being cut off, and the names in the tab bar are shown whole.
+
+Checked on a PC with the phone's system and made-up data: the keyring's password asked and answered late, also with a PIN typed in the meantime; the pages in German with large text and long names; 400 starts one after another, half of them with the app lock on and half on one processor core. On a Fairphone 6: updated from the last version with an app PIN, a wrong and the right PIN, five starts. Not tried: a real finger on the screen.
+
 ## v1.0.31 (2026-12-30)
 
 A damaged camera picture could keep the processor busy for minutes: such a picture is now left out, also from the notification (seen on a PC with the phone's system, not on a phone). On its side, the page for your PIN goes back to its top after a wrong PIN, so you see "Wrong PIN".
