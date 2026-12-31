@@ -4,6 +4,16 @@ What changed in each release of FrigateCtrl for Linux, newest first. Every relea
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.FrigateCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.35 (2026-12-31)
+
+**Fixed: two panels with the phone on its side.** The switches of a camera and the choice of a profile were higher than the screen, and the last lines couldn't be reached. They now scroll, and the close button stays in sight. The panel with the profiles can also be dragged shut.
+
+**Better: long profile names.** In the panel they go on to a second line. On the cameras page the button with the profile stays on one line, and you can move the row sideways to read the rest.
+
+**Easier to compare:** when you add a server with its own certificate, the fingerprint is shown in groups of four.
+
+Checked on a PC with the phone's system and made-up data: both panels opened upright and on their side, turned while open, scrolled with a (simulated) finger to the last line, in English and German, at normal and twice the text size, also on a screen of 360 points; a long profile name moved to its last letter. On a Fairphone 6: updated from the last version with an app PIN, a wrong and the right PIN, five starts, and the profiles in a window as large as the turned screen. Not tried: turning the phone itself, a real finger on the screen.
+
 ## v1.0.34 (2026-12-30)
 
 **Fixed: "Forgot PIN?" asks the keyring first.** When the phone's keyring stayed shut, what FrigateCtrl keeps on the phone could already be erased although the app lock stayed on. Now nothing is erased until the keyring is open.

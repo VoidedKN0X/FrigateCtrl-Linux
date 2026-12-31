@@ -87,6 +87,12 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.35" date="2026-12-31">
+      <description>
+        <p>The switches of a camera and the choice of a profile were higher than the screen, and the last lines couldn't be reached. They now scroll, and the close button stays in sight. The panel with the profiles can also be dragged shut.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/FrigateCtrl-Linux/releases/tag/v1.0.35</url>
+    </release>
     <release version="1.0.34" date="2026-12-30">
       <description>
         <p>When the phone's keyring stayed shut, what FrigateCtrl keeps on the phone could already be erased although the app lock stayed on. Now nothing is erased until the keyring is open.</p>
