@@ -29,7 +29,7 @@ pub fn cert_dialog(host: &str, fp: &str, changed: bool, intro: Option<&str>, the
     b.append(&util::label(&f("Check that this SHA-256 fingerprint matches the certificate on {a0}:", &[("a0", &host as &dyn std::fmt::Display)]), &[]));
     let fpl = gtk::Label::new(Some(&tls::pretty(fp)));
     fpl.set_wrap(true);
-    fpl.set_wrap_mode(gtk::pango::WrapMode::Char);
+    fpl.set_wrap_mode(gtk::pango::WrapMode::WordChar);
     fpl.set_selectable(true);
     fpl.set_xalign(0.0);
     fpl.add_css_class("monospace");

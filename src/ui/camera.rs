@@ -629,7 +629,7 @@ fn toggles_sheet(s: &Rc<Screen>) {
     tv.add_top_bar(&util::sheet_bar(&d, ""));
     tv.set_content(Some(&col));
     d.set_child(Some(&tv));
-    util::present(&d);
+    util::present_low(&d);
 }
 
 fn build_ptz(s: &Rc<Screen>, ptz: Option<frigate::Ptz>) {

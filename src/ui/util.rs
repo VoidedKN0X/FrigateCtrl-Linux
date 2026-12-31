@@ -406,6 +406,14 @@ pub fn confirm(heading: &str, body: Option<&str>, answer: &str, destructive: boo
     d
 }
 
+/// [present], for a panel that may be higher than a phone on its side: it scrolls there.
+pub fn present_low(d: &adw::Dialog) {
+    if let Some(w) = Window::current() {
+        crate::ui::panel::scrolls(d, w.widget());
+    }
+    present(d);
+}
+
 /// Shows a sheet; a message shows on it while it's open.
 pub fn present(d: &impl IsA<adw::Dialog>) {
     if !d.is::<adw::AlertDialog>() {

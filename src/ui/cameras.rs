@@ -295,7 +295,8 @@ fn chip_row(chips: &[gtk::Widget]) -> gtk::ScrolledWindow {
 }
 
 fn chip_button(icon: &str, text: &str, active: bool) -> gtk::Button {
-    let b = util::icon_text_button(icon, text, &["ctrl-chip"]);
+    // (On one line: the row it stands in scrolls sideways and is one line high, so a second line was cut off.)
+    let b = gtk::Button::builder().child(&adw::ButtonContent::builder().icon_name(icon).label(text).build()).css_classes(["ctrl-chip"]).build();
     if active {
         b.add_css_class("checked");
     }
@@ -389,6 +390,8 @@ fn profile_picker(state: &frigate::Profiles, changed: impl Fn(Option<String>) + 
     flow.set_row_spacing(8);
     for (name, label) in options {
         let c = util::chip(&label, state.active == name);
+        // (A long name in large text made the panel wider than the screen.)
+        crate::ui::fit::button(c.upcast_ref());
         let (d2, ch, active) = (d.clone(), changed.clone(), state.active.clone());
         c.connect_clicked(move |c| {
             c.set_active(active == name);
@@ -412,8 +415,11 @@ fn profile_picker(state: &frigate::Profiles, changed: impl Fn(Option<String>) + 
         flow.append(&c);
     }
     col.append(&flow);
-    d.set_child(Some(&col));
-    util::present(&d);
+    let tv = adw::ToolbarView::new();
+    tv.add_top_bar(&util::sheet_bar(&d, ""));
+    tv.set_content(Some(&col));
+    d.set_child(Some(&tv));
+    util::present_low(&d);
 }
 
 fn switch_profile(name: Option<String>, done: impl Fn(bool, Option<String>) + 'static) {

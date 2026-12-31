@@ -26,6 +26,7 @@ pub mod ratio;
 pub mod frametest;
 pub mod beside;
 pub mod blurbar;
+pub mod panel;
 pub mod release;
 pub mod says;
 pub mod settings;
