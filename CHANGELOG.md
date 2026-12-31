@@ -4,6 +4,18 @@ What changed in each release of FrigateCtrl for Linux, newest first. Every relea
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.FrigateCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.37 (2026-12-31)
+
+**Fixed: the microphone could stay on after a talk.** Since version 1.0.0 the microphone could stay on after you ended a talk with a camera, until FrigateCtrl was closed, and the camera kept receiving the sound. Now both end when the talk ends: when you stop it, leave the page, open another app, or the app locks.
+
+**Films that got stuck after a jump.** On the Fairphone 6, small H.264 films of one kind (baseline profile, level 3) showed no picture any more after a jump. The processor now reads those; other H.264 films still use the video chip.
+
+**Talking when the sound service is stuck.** With a sound service that does not answer, starting a talk stood still. Now it says within about two seconds that the microphone cannot be used.
+
+A small point: the connection for push notifications ends at once when you turn push off or choose another server.
+
+Seen on a PC with the phone's system: a talk with a stand-in camera and a test sound (before, the camera still received sound 20 seconds after the end; now none), the sound service missing, not answering and normal, push turned off with a stand-in server, and every page in German and French on a screen of 360 points. On a Fairphone 6: the update from 1.0.36 with a PIN, a wrong and the right PIN, three fresh starts, and two made-up films, one of each kind, with three jumps and back to the start. Not tried: a real camera, a real microphone and a real Frigate server.
+
 ## v1.0.36 (2026-12-31)
 
 **Fixed: films that got stuck on the Fairphone 6.** After a jump, the phone's video chip gets stuck with films of some sizes and formats, for example 640 x 352. The processor now reads those.

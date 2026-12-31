@@ -87,6 +87,12 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.37" date="2026-12-31">
+      <description>
+        <p>Since version 1.0.0 the microphone could stay on after you ended a talk with a camera, until FrigateCtrl was closed, and the camera kept receiving the sound. Now both end when the talk ends: when you stop it, leave the page, open another app, or the app locks.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/FrigateCtrl-Linux/releases/tag/v1.0.37</url>
+    </release>
     <release version="1.0.36" date="2026-12-31">
       <description>
         <p>After a jump, the phone's video chip gets stuck with films of some sizes and formats, for example 640 x 352. The processor now reads those.</p>
