@@ -175,8 +175,11 @@ impl Hist {
 
     /// Seek to wall-clock `t0`; loads another one-hour window when it's outside this one.
     fn seek(self: &Rc<Self>, t0: f64, play: bool, fast: bool) {
-        self.set_error(None);
         if self.in_window(t0) {
+            // (The player's own message stays, with its button: a jump doesn't mend that. When it hangs, it does.)
+            if !self.error_again.get_visible() || self.player.hangs() {
+                self.set_error(None);
+            }
             let pos = self.window.borrow().as_ref().map(|w| w.position_at(t0)).unwrap_or(0);
             self.player.seek(pos, !fast);
             if !fast {
@@ -194,6 +197,7 @@ impl Hist {
     fn load_window(self: &Rc<Self>, t0: f64, play: bool) {
         let g = self.load_gen.get() + 1;
         self.load_gen.set(g);
+        self.set_error(None);
         self.set_loading(true);
         self.set_no_recording(false);
         let me = self.clone();
@@ -881,6 +885,10 @@ pub fn page(win: &Window, camera: &str, start_at: Option<f64>) -> adw::Navigatio
             h.play_button.set_tooltip_text(Some(if on { t("Pause") } else { t("Play") }));
             if on {
                 h.set_loading(false);
+                if h.error_again.get_visible() {
+                    // It does play.
+                    h.set_error(None);
+                }
             }
         }
     });

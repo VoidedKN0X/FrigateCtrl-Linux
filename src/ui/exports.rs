@@ -439,12 +439,18 @@ pub fn player_page(e: &frigate::Export) -> adw::NavigationPage {
     player.on_eos(move || p2.pause());
     let dragging = Rc::new(Cell::new(false));
     let guard = Rc::new(Cell::new(false));
-    let (p2, g2) = (player.clone(), guard.clone());
+    // The last known length: a film that is opened again has none for a moment, while the finger still moves.
+    let length = Rc::new(Cell::new(None::<i64>));
+    let (p2, g2, e2, l2) = (player.clone(), guard.clone(), err.downgrade(), length.clone());
     scale.connect_value_changed(move |s| {
         if g2.get() {
             return;
         }
-        if let Some(d) = p2.duration_ms() {
+        if let Some(d) = p2.duration_ms().or(l2.get()) {
+            // (After "The video stopped." a jump opens it again. Not after an error: then "Try again" does.)
+            if let Some(e2) = e2.upgrade().filter(|_| p2.hangs()) {
+                e2.set_visible(false);
+            }
             p2.seek((s.value() * d as f64) as i64, true);
         }
     });
@@ -455,6 +461,7 @@ pub fn player_page(e: &frigate::Export) -> adw::NavigationPage {
         let Some(sc) = sc.upgrade() else { return glib::ControlFlow::Break };
         if let (Some(p), Some(d)) = (p2.position_ms(), p2.duration_ms()) {
             if d > 0 {
+                length.set(Some(d));
                 guard.set(true);
                 sc.set_value(p as f64 / d as f64);
                 guard.set(false);

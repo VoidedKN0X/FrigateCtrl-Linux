@@ -7,6 +7,7 @@ pub mod hand;
 pub mod hwseek;
 pub mod place;
 pub mod player;
+pub mod still;
 pub mod talk;
 pub mod turn;
 pub mod webp;

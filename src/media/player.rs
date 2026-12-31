@@ -7,9 +7,11 @@ use std::rc::Rc;
 
 use gst::prelude::*;
 use gtk::glib;
+use gtk::prelude::*;
 
 use super::hand::Hand;
 use super::hwseek;
+use super::still::Still;
 
 #[derive(Default)]
 struct Callbacks {
@@ -28,6 +30,9 @@ struct Film {
     playbin: gst::Element,
     /// What playbin is told goes through this: a sound service that hangs may not hold the window.
     hand: Hand,
+    still: Still,
+    /// Opened without the phone's video decoder.
+    software: bool,
     _watch: gst::bus::BusWatchGuard,
 }
 
@@ -64,6 +69,40 @@ fn goes_wrong(hand: &Hand) {
             _ => {}
         });
     });
+}
+
+/// Whether something lies ready for the phone's video decoder and no picture comes out. (A recording comes from the server:
+/// while that is slow nothing lies there, and then a picture may take as long as it takes.)
+fn decoder_is_full(playbin: &gst::Element) -> bool {
+    // (With the picture there, it may be the sound that is waited for.)
+    let sink = playbin.property::<Option<gst::Element>>("video-sink");
+    if !sink.is_some_and(|s| matches!(s.state(gst::ClockTime::ZERO).0, Ok(gst::StateChangeSuccess::Async))) {
+        return false;
+    }
+    let Some(bin) = playbin.downcast_ref::<gst::Bin>() else { return false };
+    let decoder = bin.iterate_recurse().into_iter().filter_map(Result::ok).find(|e| {
+        e.factory().is_some_and(|f| f.name().starts_with("v4l2") && f.has_type(gst::ElementFactoryType::DECODER))
+    });
+    decoder.is_some_and(|d| lies_before(&d).is_some_and(|n| n > 0))
+}
+
+/// How many pieces lie in the queue before `el`.
+fn lies_before(el: &gst::Element) -> Option<u32> {
+    let mut pad = el.static_pad("sink")?;
+    // (Between them only what cuts the film into pictures.)
+    for _ in 0..8 {
+        pad = pad.peer()?;
+        // The edge of a bin: what is behind it.
+        while let Some(ghost) = pad.downcast_ref::<gst::GhostPad>() {
+            pad = ghost.target()?;
+        }
+        let el = pad.parent_element()?;
+        if el.factory().is_some_and(|f| f.name() == "multiqueue") {
+            return pad.has_property("current-level-buffers").then(|| pad.property::<u32>("current-level-buffers"));
+        }
+        pad = el.static_pad("sink")?;
+    }
+    None
 }
 
 #[derive(Clone)]
@@ -169,7 +208,7 @@ impl Player {
                 glib::ControlFlow::Continue
             })
             .ok()?;
-        Some(Film { playbin, hand, _watch: watch })
+        Some(Film { playbin, hand, still: Still::default(), software, _watch: watch })
     }
 
     fn now(&self) -> Option<Rc<Film>> {
@@ -187,6 +226,9 @@ impl Player {
         if !self.0.loaded.get() {
             return;
         }
+        if self.0.hangs.get() {
+            return;
+        }
         if let Some(ms) = self.position_ms() {
             self.0.at.set(ms);
             #[cfg(feature = "testhooks")]
@@ -194,7 +236,13 @@ impl Player {
                 self.hand(goes_wrong);
             }
         }
-        if self.now().is_some_and(|f| f.hand.stuck_ms() > HANGS_MS) && !self.0.hangs.replace(true) {
+        let Some(film) = self.now() else { return };
+        let never = self.never(&film);
+        if let Some(to) = never {
+            self.0.at.set(to);
+        }
+        if never.is_some() || film.hand.stuck_ms() > HANGS_MS {
+            self.0.hangs.set(true);
             if let Some(f) = { let c = self.0.cb.borrow().loading.clone(); c } {
                 f(false);
             }
@@ -204,15 +252,26 @@ impl Player {
         }
     }
 
-    /// Opens what is there again where it was, without the phone's video decoder, and plays.
+    /// The phone's video decoder was sent somewhere and no picture came from there. Where that was.
+    fn never(&self, film: &Film) -> Option<i64> {
+        if film.software {
+            return None;
+        }
+        let front = self.0.pic.upgrade().is_some_and(|p| {
+            p.is_mapped() && p.root().and_downcast::<gtk::Window>().is_some_and(|w| w.is_active() && !w.is_suspended())
+        });
+        film.still.never(&film.playbin, front && decoder_is_full(&film.playbin)).map(|ms| ms as i64)
+    }
+
+    /// Opens what is there again where it was, without the phone's video decoder. (Paused stays paused.)
     pub fn again(&self) {
         let Some(pic) = self.0.pic.upgrade() else { return };
-        let at = self.0.pending.get().map_or(self.0.at.get(), |(ms, _, _)| ms);
+        let (at, play) = self.0.pending.get().map_or((self.0.at.get(), self.0.want_play.get()), |(ms, play, _)| (ms, play));
         let uri = self.0.uri.borrow().clone();
         // (The one that hangs is let go of on its own thread, however long that takes.)
         let Some(film) = self.film(&pic, true) else { return };
         self.0.film.replace(Some(Rc::new(film)));
-        self.load(&uri, at, true);
+        self.load(&uri, at, play);
     }
 
     pub fn on_eos(&self, f: impl Fn() + 'static) {
@@ -245,11 +304,29 @@ impl Player {
     fn do_seek(&self, ms: i64, accurate: bool) {
         let how = if accurate { gst::SeekFlags::ACCURATE } else { gst::SeekFlags::KEY_UNIT | gst::SeekFlags::SNAP_NEAREST };
         self.0.at.set(ms);
-        self.hand(|h| h.seek_with(ms, self.0.rate.get(), how));
+        if let Some(film) = self.now() {
+            film.still.jump(ms.max(0) as u64);
+            film.hand.seek_with(ms, self.0.rate.get(), how);
+        }
+    }
+
+    /// Whether it hangs; then a jump opens it again.
+    pub fn hangs(&self) -> bool {
+        self.0.hangs.get()
     }
 
     /// Seeks within what's loaded (`accurate` false: the nearest key frame, for scrubbing).
     pub fn seek(&self, ms: i64, accurate: bool) {
+        if self.0.hangs.get() {
+            // It takes no jump any more: opened again, there.
+            self.0.at.set(ms);
+            // (Still opening when it hung: again() goes where that was to begin.)
+            if let Some((_, play, _)) = self.0.pending.get() {
+                self.0.pending.set(Some((ms, play, accurate)));
+            }
+            self.again();
+            return;
+        }
         if self.0.pending.get().is_some() {
             let (_, play, _) = self.0.pending.get().unwrap();
             self.0.pending.set(Some((ms, play, accurate)));
@@ -302,6 +379,9 @@ impl Player {
     /// Playback speed (0.5×–16×), applied with a seek to where it is now.
     pub fn set_rate(&self, rate: f64) {
         self.0.rate.set(rate);
+        if self.0.hangs.get() {
+            return;
+        }
         // (With the time since that was last heard: else it would jump back a little.)
         if let Some(pos) = self.position_ms().and(self.now().and_then(|f| f.hand.place.position(self.is_playing()))) {
             self.do_seek(pos, false);
