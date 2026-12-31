@@ -647,6 +647,58 @@ enum PushMsg {
     Message(String),
 }
 
+/// Follows the ntfy topic, for as long as somebody asks.
+async fn listen(endpoint: &str, tx: &async_channel::Sender<PushMsg>) {
+    let mut backoff = 5u64;
+    loop {
+        let url = format!("{endpoint}/json");
+        let c = crate::api::other_client(endpoint.starts_with("https://"));
+        let ok = match c.get(&url).send().await {
+            Ok(resp) if resp.status().is_success() => {
+                let _ = tx.send(PushMsg::Connected).await;
+                backoff = 5;
+                use futures_util::StreamExt;
+                let mut stream = resp.bytes_stream();
+                let mut buf = Vec::new();
+                // ntfy sends a keepalive every 45 s; silence for longer means a dead link.
+                while let Ok(Some(Ok(chunk))) = tokio::time::timeout(std::time::Duration::from_secs(120), stream.next()).await {
+                    buf.extend_from_slice(&chunk);
+                    while let Some(nl) = buf.iter().position(|b| *b == b'\n') {
+                        let line: Vec<u8> = buf.drain(..=nl).collect();
+                        if let Ok(v) = serde_json::from_slice::<Value>(&line) {
+                            if v.s("event").as_deref() == Some("message") {
+                                let _ = tx.send(PushMsg::Message(v.s("message").unwrap_or_default())).await;
+                            }
+                        }
+                    }
+                    if buf.len() > 128 * 1024 {
+                        buf.clear();
+                    }
+                }
+                true
+            }
+            _ => false,
+        };
+        if !ok {
+            let _ = tx.send(PushMsg::Down).await;
+            backoff = (backoff * 2).min(300);
+        }
+        tokio::time::sleep(std::time::Duration::from_secs(backoff)).await;
+    }
+}
+
+/// What the topic says; its connection goes when nobody listens any more (turned off, or another address).
+fn follow(endpoint: String) -> async_channel::Receiver<PushMsg> {
+    let (tx, rx) = async_channel::unbounded::<PushMsg>();
+    rt::rt().spawn(async move {
+        tokio::select! {
+            _ = listen(&endpoint, &tx) => {}
+            _ = tx.closed() => {}
+        }
+    });
+    rx
+}
+
 fn start_push(on: bool) {
     PUSH.with(|p| p.replace(None));
     let endpoint = prefs::load().push_endpoint;
@@ -656,51 +708,7 @@ fn start_push(on: bool) {
     };
     PUSH_STATE.with(|p| p.set(PushStatus::Connecting));
     let guard = rt::forward(
-        move || {
-            let (tx, rx) = async_channel::unbounded::<PushMsg>();
-            rt::rt().spawn(async move {
-                let mut backoff = 5u64;
-                loop {
-                    let url = format!("{endpoint}/json");
-                    let c = crate::api::other_client(endpoint.starts_with("https://"));
-                    let ok = match c.get(&url).send().await {
-                        Ok(resp) if resp.status().is_success() => {
-                            let _ = tx.send(PushMsg::Connected).await;
-                            backoff = 5;
-                            use futures_util::StreamExt;
-                            let mut stream = resp.bytes_stream();
-                            let mut buf = Vec::new();
-                            // ntfy sends a keepalive every 45 s; silence for longer means a dead link.
-                            while let Ok(Some(Ok(chunk))) = tokio::time::timeout(std::time::Duration::from_secs(120), stream.next()).await {
-                                buf.extend_from_slice(&chunk);
-                                while let Some(nl) = buf.iter().position(|b| *b == b'\n') {
-                                    let line: Vec<u8> = buf.drain(..=nl).collect();
-                                    if let Ok(v) = serde_json::from_slice::<Value>(&line) {
-                                        if v.s("event").as_deref() == Some("message") {
-                                            let _ = tx.send(PushMsg::Message(v.s("message").unwrap_or_default())).await;
-                                        }
-                                    }
-                                }
-                                if buf.len() > 128 * 1024 {
-                                    buf.clear();
-                                }
-                            }
-                            true
-                        }
-                        _ => false,
-                    };
-                    if tx.is_closed() {
-                        return;
-                    }
-                    if !ok {
-                        let _ = tx.send(PushMsg::Down).await;
-                        backoff = (backoff * 2).min(300);
-                    }
-                    tokio::time::sleep(std::time::Duration::from_secs(backoff)).await;
-                }
-            });
-            rx
-        },
+        move || follow(endpoint),
         |m| match m {
             PushMsg::Connected => PUSH_STATE.with(|p| p.set(PushStatus::Connected)),
             PushMsg::Down => PUSH_STATE.with(|p| p.set(PushStatus::Unavailable)),
@@ -814,5 +822,29 @@ mod filter_tests {
         p.snoozed.insert("garden".into(), prefs::now_s() - 1);
         assert!(p.is_snoozed("door") && !p.is_snoozed("garden") && !p.is_snoozed("garage"));
         assert_eq!(p.active_snoozes().len(), 1);
+    }
+}
+
+#[cfg(test)]
+mod push_tests {
+    use std::io::{Read, Write};
+    use std::time::Duration;
+
+    use super::*;
+
+    #[test]
+    fn the_connection_goes_when_push_is_turned_off() {
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let rx = follow(format!("http://{}/topic", l.local_addr().unwrap()));
+        let (mut c, _) = l.accept().unwrap();
+        c.set_read_timeout(Some(Duration::from_secs(60))).unwrap();
+        let mut b = [0u8; 4096];
+        assert!(c.read(&mut b).unwrap() > 0);
+        c.write_all(b"HTTP/1.1 200 OK\r\nContent-Type: application/x-ndjson\r\n\r\n{\"event\":\"message\",\"message\":\"hello\"}\n").unwrap();
+        assert!(matches!(rx.recv_blocking(), Ok(PushMsg::Connected)));
+        assert!(matches!(rx.recv_blocking(), Ok(PushMsg::Message(m)) if m == "hello"));
+        drop(rx);
+        // (Closed, not still open after a minute.)
+        assert!(matches!(c.read(&mut b), Ok(0) | Err(_)) && c.peek(&mut b).is_ok_and(|n| n == 0));
     }
 }

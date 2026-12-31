@@ -224,7 +224,7 @@
 "Mark reviewed": "Als bekeken markeren",
 "Mark unreviewed": "Als niet bekeken markeren",
 "Memory": "Geheugen",
-"Microphone permission was denied": "Toestemming voor de microfoon is geweigerd",
+"The microphone couldn't be started. Another app may be using it.": "De microfoon kon niet worden gestart. Misschien gebruikt een andere app hem.",
 "More": "Meer",
 "Motion": "Beweging",
 "Motion search": "Bewegingen zoeken",

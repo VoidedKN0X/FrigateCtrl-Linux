@@ -224,7 +224,7 @@
 "Mark reviewed": "Als gesehen markieren",
 "Mark unreviewed": "Als ungesehen markieren",
 "Memory": "Arbeitsspeicher",
-"Microphone permission was denied": "Die Mikrofonberechtigung wurde verweigert",
+"The microphone couldn't be started. Another app may be using it.": "Das Mikrofon konnte nicht gestartet werden. Vielleicht verwendet es eine andere App.",
 "More": "Mehr",
 "Motion": "Bewegung",
 "Motion search": "Bewegungssuche",

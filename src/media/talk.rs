@@ -33,32 +33,35 @@ pub enum TalkState {
     Error(String),
 }
 
+/// Ends when dropped: the connection, and the microphone with it.
 pub struct Talk {
-    _guard: rt::TaskGuard,
+    _talks: rt::TaskGuard,
+    _states: rt::TaskGuard,
 }
+
+static CRYPTO: Once = Once::new();
 
 /// Starts talking to `stream`; `on_state` follows the connection on the main loop.
 pub fn start(stream: &str, on_state: impl Fn(TalkState) + 'static) -> Talk {
-    static CRYPTO: Once = Once::new();
     CRYPTO.call_once(|| str0m::crypto::from_feature_flags().install_process_default());
     let stream = stream.to_string();
     on_state(TalkState::Connecting);
-    let guard = rt::forward(
-        move || {
-            let (tx, rx) = async_channel::unbounded::<TalkState>();
-            rt::rt().spawn(async move {
-                let r = run(&stream, &tx).await;
-                let _ = tx.send(match r {
-                    Ok(()) => TalkState::Idle,
-                    Err(e) => TalkState::Error(friendly(&e)),
-                })
-                .await;
-            });
-            rx
-        },
-        on_state,
-    );
-    Talk { _guard: guard }
+    let (talks, rx) = begin(stream);
+    Talk { _talks: talks, _states: rt::forward(move || rx, on_state) }
+}
+
+/// Talks until the connection ends or the guard goes.
+fn begin(stream: String) -> (rt::TaskGuard, async_channel::Receiver<TalkState>) {
+    let (tx, rx) = async_channel::unbounded::<TalkState>();
+    let talks = rt::rt().spawn(async move {
+        let r = run(&stream, &tx).await;
+        let _ = tx.send(match r {
+            Ok(()) => TalkState::Idle,
+            Err(e) => TalkState::Error(friendly(&e)),
+        })
+        .await;
+    });
+    (rt::TaskGuard::from_handle(talks), rx)
 }
 
 fn friendly(e: &anyhow::Error) -> String {
@@ -84,7 +87,7 @@ struct Mic {
 
 impl Drop for Mic {
     fn drop(&mut self) {
-        let _ = self.pipeline.set_state(gst::State::Null);
+        super::mic::finish(&self.pipeline, false);
     }
 }
 
@@ -96,7 +99,12 @@ fn mic(codec: Codec, tx: tokio::sync::mpsc::Sender<Vec<u8>>) -> Result<Mic> {
         Codec::PCMA => "audio/x-raw,rate=8000,channels=1,format=S16LE ! audiobuffersplit output-buffer-duration=1/50 ! alawenc",
         _ => "audio/x-raw,rate=8000,channels=1,format=S16LE ! audiobuffersplit output-buffer-duration=1/50 ! mulawenc",
     };
-    let desc = format!("autoaudiosrc ! audioconvert ! audioresample ! {enc} ! appsink name=out sync=false max-buffers=50 drop=true");
+    #[cfg(test)]
+    let source = Some("audiotestsrc is-live=true");
+    #[cfg(not(test))]
+    let source = super::mic::source();
+    let source = source.ok_or_else(|| anyhow!(t("The microphone couldn't be started. Another app may be using it.")))?;
+    let desc = format!("{source} ! audioconvert ! audioresample ! {enc} ! appsink name=out sync=false max-buffers=50 drop=true");
     let pipeline = gst::parse::launch(&desc)?.downcast::<gst::Pipeline>().map_err(|_| anyhow!("pipeline"))?;
     let sink = pipeline.by_name("out").ok_or_else(|| anyhow!("appsink"))?.downcast::<gst_app::AppSink>().map_err(|_| anyhow!("appsink"))?;
     sink.set_callbacks(
@@ -112,7 +120,7 @@ fn mic(codec: Codec, tx: tokio::sync::mpsc::Sender<Vec<u8>>) -> Result<Mic> {
             })
             .build(),
     );
-    pipeline.set_state(gst::State::Playing).map_err(|_| anyhow!(t("Microphone permission was denied")))?;
+    pipeline.set_state(gst::State::Playing).map_err(|_| anyhow!(t("The microphone couldn't be started. Another app may be using it.")))?;
     Ok(Mic { pipeline })
 }
 
@@ -303,5 +311,105 @@ fn rank_of(c: Codec) -> i32 {
         Codec::PCMA => 2,
         Codec::PCMU => 1,
         _ => 0,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, AtomicU32, Ordering::SeqCst};
+
+    use base64::Engine;
+    use str0m::change::SdpOffer;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    use super::*;
+
+    /// A stand-in camera behind go2rtc: how many pieces of sound it heard, and whether the caller has hung up.
+    async fn camera(l: tokio::net::TcpListener, heard: Arc<AtomicU32>, hung_up: Arc<AtomicBool>) {
+        let (mut c, _) = l.accept().await.unwrap();
+        let mut head = vec![];
+        while !head.ends_with(b"\r\n\r\n") {
+            head.push(c.read_u8().await.unwrap());
+        }
+        let head = String::from_utf8(head).unwrap();
+        assert!(head.starts_with("GET /live/webrtc/api/ws?src=door "), "{head}");
+        let key = head.lines().find_map(|l| l.split_once(": ").filter(|(k, _)| k.eq_ignore_ascii_case("sec-websocket-key"))).unwrap().1;
+        let accept = ring::digest::digest(&ring::digest::SHA1_FOR_LEGACY_USE_ONLY, format!("{key}258EAFA5-E914-47DA-95CA-C5AB0DC85B11").as_bytes());
+        let accept = base64::engine::general_purpose::STANDARD.encode(accept.as_ref());
+        c.write_all(format!("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: {accept}\r\n\r\n").as_bytes()).await.unwrap();
+        // The offer: one masked message.
+        let h = [c.read_u8().await.unwrap(), c.read_u8().await.unwrap()];
+        let n = match h[1] & 0x7f {
+            126 => c.read_u16().await.unwrap() as usize,
+            n => n as usize,
+        };
+        let mut b = vec![0u8; n + 4];
+        c.read_exact(&mut b).await.unwrap();
+        let text: Vec<u8> = b[4..].iter().enumerate().map(|(i, x)| x ^ b[i % 4]).collect();
+        let offer = serde_json::from_slice::<Value>(&text).unwrap().s("value").unwrap();
+        let sock = UdpSocket::bind("127.0.0.1:0").await.unwrap();
+        let at = sock.local_addr().unwrap();
+        let mut rtc = RtcConfig::new().clear_codecs().enable_opus(true, false).build(Instant::now());
+        rtc.add_local_candidate(Candidate::host(at, "udp").unwrap());
+        let answer = rtc.sdp_api().accept_offer(SdpOffer::from_sdp_string(&offer).unwrap()).unwrap();
+        let answer = json!({"type": "webrtc/answer", "value": answer.to_sdp_string()}).to_string();
+        let mut m = vec![0x81, 126];
+        m.extend((answer.len() as u16).to_be_bytes());
+        m.extend(answer.as_bytes());
+        c.write_all(&m).await.unwrap();
+        let (mut buf, mut end) = (vec![0u8; 2000], [0u8; 64]);
+        loop {
+            let until = match rtc.poll_output().unwrap() {
+                Output::Timeout(t) => t,
+                Output::Transmit(t) => {
+                    let _ = sock.send_to(&t.contents, t.destination).await;
+                    continue;
+                }
+                Output::Event(e) => {
+                    if let Event::MediaData(_) = e {
+                        heard.fetch_add(1, SeqCst);
+                    }
+                    continue;
+                }
+            };
+            tokio::select! {
+                got = sock.recv_from(&mut buf) => {
+                    let (n, source) = got.unwrap();
+                    if let Ok(contents) = buf[..n].try_into() {
+                        rtc.handle_input(Input::Receive(Instant::now(), Receive { proto: Protocol::Udp, source, destination: at, contents })).unwrap();
+                    }
+                }
+                n = c.read(&mut end), if !hung_up.load(SeqCst) => hung_up.store(matches!(n, Ok(0) | Err(_)), SeqCst),
+                _ = tokio::time::sleep(until.saturating_duration_since(Instant::now()).max(Duration::from_millis(1))) => rtc.handle_input(Input::Timeout(Instant::now())).unwrap(),
+            }
+        }
+    }
+
+    /// Within a wide limit (a busy phone takes its time).
+    fn wait(what: &str, ok: impl Fn() -> bool) {
+        let t = Instant::now();
+        while !ok() {
+            assert!(t.elapsed() < Duration::from_secs(60), "{what}");
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    }
+
+    #[test]
+    fn the_camera_hears_nothing_more_once_the_talk_ends() {
+        CRYPTO.call_once(|| str0m::crypto::from_feature_flags().install_process_default());
+        let (heard, hung_up) = (Arc::new(AtomicU32::new(0)), Arc::new(AtomicBool::new(false)));
+        let l = rt::rt().block_on(tokio::net::TcpListener::bind("127.0.0.1:0")).unwrap();
+        api().reload(&format!("http://{}", l.local_addr().unwrap()), "", "", "", "", true);
+        let _camera = rt::TaskGuard::from_handle(rt::rt().spawn(camera(l, heard.clone(), hung_up.clone())));
+        let (talk, _states) = begin("door".into());
+        wait("no sound came", || heard.load(SeqCst) > 25);
+        drop(talk);
+        wait("the connection is still open", || hung_up.load(SeqCst));
+        // (What was under way still arrives.)
+        std::thread::sleep(Duration::from_secs(1));
+        let n = heard.load(SeqCst);
+        std::thread::sleep(Duration::from_secs(1));
+        assert_eq!(heard.load(SeqCst), n);
     }
 }
