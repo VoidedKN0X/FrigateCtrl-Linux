@@ -117,6 +117,7 @@ struct Hist {
     no_rec_chip: gtk::Box,
     error_chip: gtk::Box,
     error_label: gtk::Label,
+    error_again: gtk::Button,
     speed_chip_label: gtk::Label,
     speed_button: gtk::Button,
     play_button: gtk::Button,
@@ -152,6 +153,13 @@ impl Hist {
         if let Some(e) = e {
             self.error_label.set_text(&e);
         }
+        self.error_again.set_visible(false);
+    }
+
+    /// The player's own fault: with a button that opens the recording again.
+    fn player_error(&self, e: Option<String>) {
+        self.set_error(Some(e.map_or(t("The video stopped.").to_string(), |e| f("Playback error: {a0}", &[("a0", &e as &dyn std::fmt::Display)]))));
+        self.error_again.set_visible(true);
     }
 
     fn current_time(&self) -> Option<f64> {
@@ -563,10 +571,14 @@ pub fn page(win: &Window, camera: &str, start_at: Option<f64>) -> adw::Navigatio
     let error_label = error_chip.last_child().and_downcast::<gtk::Label>().unwrap();
     error_label.set_wrap(true);
     error_label.set_max_width_chars(40);
+    error_label.set_natural_wrap_mode(gtk::NaturalWrapMode::None);
+    util::sentence_chip(&error_chip);
     error_chip.set_valign(gtk::Align::End);
     error_chip.set_margin_start(8);
     error_chip.set_margin_bottom(8);
     error_chip.set_visible(false);
+    let error_again = util::again_button();
+    error_chip.append(&error_again);
     vframe_ov.add_overlay(&error_chip);
     let speed_chip = util::overlay_chip(t("PLAYBACK"), Some("accent-dot"), false);
     speed_chip.set_margin_start(10);
@@ -763,8 +775,14 @@ pub fn page(win: &Window, camera: &str, start_at: Option<f64>) -> adw::Navigatio
     }
     dock.append(&tr2);
     // On a window of 360 px "+10s" and the buttons at the top were out of sight.
-    crate::ui::fit::when_sized(&dock, |d, width| {
+    let hw = header.downgrade();
+    crate::ui::fit::when_sized(&dock, move |d, width| {
         if width < 380 { d.add_css_class("narrow") } else { d.remove_css_class("narrow") }
+        // The camera's name had room for three letters there, and with large text on wider screens too.
+        let large = gtk::Settings::default().is_some_and(|s| s.gtk_xft_dpi() as f64 > 1.1 * 98304.0);
+        if let Some(h) = hw.upgrade() {
+            if width < if large { 430 } else { 380 } { h.add_css_class("narrow") } else { h.remove_css_class("narrow") }
+        }
     });
     let content = util::vbox(0);
     // Sideways the controls stand beside the video, which was a narrow strip above them.
@@ -828,6 +846,7 @@ pub fn page(win: &Window, camera: &str, start_at: Option<f64>) -> adw::Navigatio
         no_rec_chip,
         error_chip,
         error_label,
+        error_again: error_again.clone(),
         speed_chip_label,
         speed_button: speed_button.clone(),
         play_button: play_button.clone(),
@@ -868,7 +887,14 @@ pub fn page(win: &Window, camera: &str, start_at: Option<f64>) -> adw::Navigatio
     let w = Rc::downgrade(&h);
     player.on_error(move |e| {
         if let Some(h) = w.upgrade() {
-            h.set_error(Some(f("Playback error: {a0}", &[("a0", &e as &dyn std::fmt::Display)])));
+            h.player_error(e);
+        }
+    });
+    let w = Rc::downgrade(&h);
+    error_again.connect_clicked(move |_| {
+        if let Some(h) = w.upgrade() {
+            h.set_error(None);
+            h.player.again();
         }
     });
     // The end of a window: carry on in the next one (unless it's now).

@@ -9,21 +9,38 @@ use gst::prelude::*;
 use gtk::glib;
 
 use super::hand::Hand;
+use super::hwseek;
 
 #[derive(Default)]
 struct Callbacks {
     eos: Option<std::rc::Rc<dyn Fn()>>,
-    error: Option<std::rc::Rc<dyn Fn(String)>>,
+    error: Option<std::rc::Rc<dyn Fn(Option<String>)>>,
     loading: Option<std::rc::Rc<dyn Fn(bool)>>,
     playing: Option<std::rc::Rc<dyn Fn(bool)>>,
     frame: Option<std::rc::Rc<dyn Fn()>>,
 }
 
-struct Inner {
+/// For how long playbin may be at one thing; then the film hangs (the phone's video decoder can, at a jump).
+const HANGS_MS: i64 = 10_000;
+
+/// Playbin, and what belongs to it.
+struct Film {
     playbin: gst::Element,
     /// What playbin is told goes through this: a sound service that hangs may not hold the window.
     hand: Hand,
-    _watch: RefCell<Option<gst::bus::BusWatchGuard>>,
+    _watch: gst::bus::BusWatchGuard,
+}
+
+struct Inner {
+    /// (None only while another one is made.)
+    film: RefCell<Option<Rc<Film>>>,
+    pic: glib::WeakRef<gtk::Picture>,
+    with_audio: bool,
+    /// What is open, and where it was last (ms).
+    uri: RefCell<String>,
+    at: Cell<i64>,
+    /// It was told that this one hangs.
+    hangs: Cell<bool>,
     cb: RefCell<Callbacks>,
     /// A seek waiting for the pipeline to be ready (ms), and whether to play afterwards.
     pending: Cell<Option<(i64, bool, bool)>>,
@@ -32,22 +49,64 @@ struct Inner {
     loaded: Cell<bool>,
 }
 
+/// Test builds only (FRIGATECTRL_TEST_FILM=hang or error): the first film goes wrong as the phone's video decoder can.
+#[cfg(feature = "testhooks")]
+fn goes_wrong(hand: &Hand) {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    let how = std::env::var("FRIGATECTRL_TEST_FILM").unwrap_or_default();
+    if how.is_empty() {
+        return;
+    }
+    ONCE.call_once(|| {
+        hand.run(move |pb| match (how.as_str(), pb.bus()) {
+            ("hang", _) => std::thread::sleep(std::time::Duration::from_secs(90)),
+            (_, Some(bus)) => drop(bus.post(gst::message::Error::builder(gst::CoreError::Failed, "Resource busy").src(pb).build())),
+            _ => {}
+        });
+    });
+}
+
 #[derive(Clone)]
 pub struct Player(Rc<Inner>);
 
 impl Player {
     pub fn new(pic: &gtk::Picture, with_audio: bool) -> Option<Player> {
         crate::media::live::init();
+        let p = Player(Rc::new(Inner {
+            film: RefCell::new(None),
+            pic: pic.downgrade(),
+            with_audio,
+            uri: RefCell::default(),
+            at: Cell::new(0),
+            hangs: Cell::new(false),
+            cb: RefCell::new(Callbacks::default()),
+            pending: Cell::new(None),
+            rate: Cell::new(1.0),
+            want_play: Cell::new(false),
+            loaded: Cell::new(false),
+        }));
+        let film = p.film(pic, false)?;
+        p.0.film.replace(Some(Rc::new(film)));
+        let w = Rc::downgrade(&p.0);
+        glib::timeout_add_seconds_local(1, move || {
+            let Some(i) = w.upgrade() else { return glib::ControlFlow::Break };
+            Player(i).look();
+            glib::ControlFlow::Continue
+        });
+        Some(p)
+    }
+
+    /// A playbin for `pic`; `software`: without the phone's video decoder.
+    fn film(&self, pic: &gtk::Picture, software: bool) -> Option<Film> {
         let playbin = gst::ElementFactory::make("playbin").build().ok()?;
+        hwseek::watch(&playbin, software);
         // Recordings play with their sound. The live view mutes the app's stream ("Start without
         // sound"), and the phone's sound server remembers that per app: without this, recordings
         // stayed silent after a muted live view.
         playbin.set_property("mute", false);
-        let weak: Rc<RefCell<Option<std::rc::Weak<Inner>>>> = Rc::new(RefCell::new(None));
-        let w2 = weak.clone();
+        let w = Rc::downgrade(&self.0);
         let sink = crate::media::live::paintable_sink(pic, move || {
-            let i = w2.borrow().as_ref().and_then(|w| w.upgrade());
-            if let Some(i) = i {
+            if let Some(i) = w.upgrade() {
                 if let Some(f) = { let c = i.cb.borrow().frame.clone(); c } {
                     f();
                 }
@@ -56,18 +115,20 @@ impl Player {
         playbin.set_property("video-sink", &sink);
         // Every source: a recording comes in pieces, each fetched by one of its own.
         playbin.downcast_ref::<gst::Bin>()?.connect_deep_element_added(|_, _, el| crate::direct::source(el));
-        let flags = 0x1 | if with_audio { 0x2 } else { 0 } | 0x10 | 0x200 | 0x400;
+        let flags = 0x1 | if self.0.with_audio { 0x2 } else { 0 } | 0x10 | 0x200 | 0x400;
         playbin.set_property_from_str("flags", &flags.to_string());
-        let p = Player(Rc::new(Inner { hand: Hand::new(&playbin)?, playbin: playbin.clone(), _watch: RefCell::new(None), cb: RefCell::new(Callbacks::default()), pending: Cell::new(None), rate: Cell::new(1.0), want_play: Cell::new(false), loaded: Cell::new(false) }));
-        weak.replace(Some(Rc::downgrade(&p.0)));
-        let bus = playbin.bus()?;
-        let w = Rc::downgrade(&p.0);
-        let watch = bus
+        let hand = Hand::new(&playbin)?;
+        let w = Rc::downgrade(&self.0);
+        let pb = playbin.downgrade();
+        let watch = playbin
+            .bus()?
             .add_watch_local(move |_, msg| {
                 let Some(i) = w.upgrade() else { return glib::ControlFlow::Break };
                 let me = Player(i.clone());
+                let film = me.now();
+                let Some(film) = film.filter(|f| pb.upgrade().as_ref() == Some(&f.playbin)) else { return glib::ControlFlow::Continue };
                 // About what was open before.
-                if i.hand.between() && !matches!(msg.view(), gst::MessageView::StateChanged(_)) {
+                if film.hand.between() && !matches!(msg.view(), gst::MessageView::StateChanged(_)) {
                     return glib::ControlFlow::Continue;
                 }
                 match msg.view() {
@@ -81,14 +142,14 @@ impl Player {
                             f(false);
                         }
                         if let Some(f) = { let c = i.cb.borrow().error.clone(); c } {
-                            f(e.error().to_string());
+                            f(Some(e.error().to_string()));
                         }
                     }
                     gst::MessageView::AsyncDone(_) => {
                         if let Some((ms, play, accurate)) = i.pending.take() {
                             me.do_seek(ms, accurate);
                             i.want_play.set(play);
-                            i.hand.set_state(if play { gst::State::Playing } else { gst::State::Paused });
+                            film.hand.set_state(if play { gst::State::Playing } else { gst::State::Paused });
                         } else if let Some(f) = { let c = i.cb.borrow().loading.clone(); c } {
                             f(false);
                         }
@@ -98,7 +159,7 @@ impl Player {
                             f(b.percent() < 100);
                         }
                     }
-                    gst::MessageView::StateChanged(s) if s.src().map(|x| x == &i.playbin).unwrap_or(false) => {
+                    gst::MessageView::StateChanged(s) if s.src().map(|x| x == &film.playbin).unwrap_or(false) => {
                         if let Some(f) = { let c = i.cb.borrow().playing.clone(); c } {
                             f(s.current() == gst::State::Playing);
                         }
@@ -107,15 +168,58 @@ impl Player {
                 }
                 glib::ControlFlow::Continue
             })
-            .ok();
-        p.0._watch.replace(watch);
-        Some(p)
+            .ok()?;
+        Some(Film { playbin, hand, _watch: watch })
+    }
+
+    fn now(&self) -> Option<Rc<Film>> {
+        self.0.film.borrow().clone()
+    }
+
+    fn hand(&self, f: impl FnOnce(&Hand)) {
+        if let Some(film) = self.now() {
+            f(&film.hand);
+        }
+    }
+
+    /// Where it is, for opening it again; and whether it hangs.
+    fn look(&self) {
+        if !self.0.loaded.get() {
+            return;
+        }
+        if let Some(ms) = self.position_ms() {
+            self.0.at.set(ms);
+            #[cfg(feature = "testhooks")]
+            if ms > 3000 {
+                self.hand(goes_wrong);
+            }
+        }
+        if self.now().is_some_and(|f| f.hand.stuck_ms() > HANGS_MS) && !self.0.hangs.replace(true) {
+            if let Some(f) = { let c = self.0.cb.borrow().loading.clone(); c } {
+                f(false);
+            }
+            if let Some(f) = { let c = self.0.cb.borrow().error.clone(); c } {
+                f(None);
+            }
+        }
+    }
+
+    /// Opens what is there again where it was, without the phone's video decoder, and plays.
+    pub fn again(&self) {
+        let Some(pic) = self.0.pic.upgrade() else { return };
+        let at = self.0.pending.get().map_or(self.0.at.get(), |(ms, _, _)| ms);
+        let uri = self.0.uri.borrow().clone();
+        // (The one that hangs is let go of on its own thread, however long that takes.)
+        let Some(film) = self.film(&pic, true) else { return };
+        self.0.film.replace(Some(Rc::new(film)));
+        self.load(&uri, at, true);
     }
 
     pub fn on_eos(&self, f: impl Fn() + 'static) {
         self.0.cb.borrow_mut().eos = Some(std::rc::Rc::new(f));
     }
-    pub fn on_error(&self, f: impl Fn(String) + 'static) {
+    /// None: it hangs.
+    pub fn on_error(&self, f: impl Fn(Option<String>) + 'static) {
         self.0.cb.borrow_mut().error = Some(std::rc::Rc::new(f));
     }
     pub fn on_loading(&self, f: impl Fn(bool) + 'static) {
@@ -128,16 +232,20 @@ impl Player {
     /// Opens `uri` and seeks to `start_ms` once it's ready.
     pub fn load(&self, uri: &str, start_ms: i64, play: bool) {
         self.0.loaded.set(true);
+        self.0.hangs.set(false);
+        self.0.at.set(start_ms);
+        self.0.uri.replace(uri.to_string());
         self.0.pending.set(Some((start_ms, play, true)));
         if let Some(f) = { let c = self.0.cb.borrow().loading.clone(); c } {
             f(true);
         }
-        self.0.hand.load(uri.to_string(), gst::State::Paused);
+        self.hand(|h| h.load(uri.to_string(), gst::State::Paused));
     }
 
     fn do_seek(&self, ms: i64, accurate: bool) {
         let how = if accurate { gst::SeekFlags::ACCURATE } else { gst::SeekFlags::KEY_UNIT | gst::SeekFlags::SNAP_NEAREST };
-        self.0.hand.seek_with(ms, self.0.rate.get(), how);
+        self.0.at.set(ms);
+        self.hand(|h| h.seek_with(ms, self.0.rate.get(), how));
     }
 
     /// Seeks within what's loaded (`accurate` false: the nearest key frame, for scrubbing).
@@ -155,11 +263,11 @@ impl Player {
             return None;
         }
         // (Not guessed on between two answers: the speed isn't always 1.)
-        self.0.hand.place.position(false)
+        self.now()?.hand.place.position(false)
     }
 
     pub fn duration_ms(&self) -> Option<i64> {
-        self.0.hand.place.duration()
+        self.now()?.hand.place.duration()
     }
 
     pub fn play(&self) {
@@ -168,7 +276,7 @@ impl Player {
             self.0.pending.set(Some((ms, true, a)));
             return;
         }
-        self.0.hand.set_state(gst::State::Playing);
+        self.hand(|h| h.set_state(gst::State::Playing));
     }
 
     pub fn pause(&self) {
@@ -179,7 +287,7 @@ impl Player {
         }
         // (Stopped: "paused" would open the recording again, after the page was left.)
         if self.0.loaded.get() {
-            self.0.hand.set_state(gst::State::Paused);
+            self.hand(|h| h.set_state(gst::State::Paused));
         }
     }
 
@@ -195,7 +303,7 @@ impl Player {
     pub fn set_rate(&self, rate: f64) {
         self.0.rate.set(rate);
         // (With the time since that was last heard: else it would jump back a little.)
-        if let Some(pos) = self.position_ms().and(self.0.hand.place.position(self.is_playing())) {
+        if let Some(pos) = self.position_ms().and(self.now().and_then(|f| f.hand.place.position(self.is_playing()))) {
             self.do_seek(pos, false);
         }
     }
@@ -207,6 +315,6 @@ impl Player {
         self.0.pending.set(None);
         self.0.loaded.set(false);
         self.0.want_play.set(false);
-        self.0.hand.set_state(gst::State::Null);
+        self.hand(|h| h.set_state(gst::State::Null));
     }
 }

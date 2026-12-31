@@ -113,6 +113,11 @@ headerbar.ctrl-backbar .ctrl-square { margin-left: 8px; }
 .video-frame { border-radius: 28px; background: black; border: none; }
 .video-box, .video-full { background: black; }
 .video-chip { border-radius: 10px; padding: 6px 10px; background: rgba(8, 8, 10, 0.72); color: #F4F5F7; font-family: monospace; font-size: 8.25pt; font-weight: 600; letter-spacing: 0.1em; min-height: 0; box-shadow: none; }
+/* A sentence that may wrap, with "Try again" (GTK measures letter spacing short, so the last word went to a second line). */
+.video-chip.sentence, .video-chip.sentence label { letter-spacing: 0; }
+.video-chip .again { min-height: 36px; padding: 0 12px; border-radius: 10px; background: rgba(255, 255, 255, 0.16); color: #F4F5F7; }
+.video-chip.sentence.narrow { padding: 6px; font-size: 7.5pt; }
+.video-chip.sentence.narrow .again { padding: 0 8px; }
 .video-button { min-width: 40px; min-height: 40px; padding: 0; border-radius: 12px; background: rgba(8, 8, 10, 0.72); color: #F4F5F7; margin: 2px; }
 .video-note { border-radius: 10px; padding: 6px 10px; background: rgba(0, 0, 0, 0.8); }
 .video-note-title { color: white; font-size: 9pt; }
@@ -141,8 +146,12 @@ headerbar.ctrl-backbar .ctrl-square { margin-left: 8px; }
 .speed-button { min-height: 36px; padding: 0 14px; border-radius: 14px; background: var(--ctrl-strong); color: var(--ctrl-on-strong); font-family: monospace; font-weight: 600; font-size: 9.75pt; }
 .play-button { min-width: 64px; min-height: 64px; border-radius: 22px; background: var(--accent-bg-color); color: var(--accent-fg-color); }
 /* The controls of the history on a window of 360 px. */
-.dock.narrow .step-button { padding: 0 3px; }
-.dock.narrow .step-outlined { padding: 0 6px; }
+.dock.narrow .step-button { padding: 0 3px; font-size: 8.25pt; }
+.dock.narrow .step-outlined { padding: 0 5px; font-size: 8.25pt; }
+headerbar.ctrl-backbar.narrow { padding-left: 10px; padding-right: 10px; }
+headerbar.ctrl-backbar.narrow .back-square { margin-right: 8px; }
+headerbar.ctrl-backbar.narrow .ctrl-square { margin-left: 2px; }
+headerbar.ctrl-backbar.narrow .back-title { font-size: 10.5pt; }
 .dock.narrow .play-button { min-width: 56px; }
 .dock.narrow .time-big { font-size: 26px; }
 .dock.narrow .zoom-box button { min-width: 30px; }

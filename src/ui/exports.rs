@@ -408,10 +408,24 @@ pub fn player_page(e: &frigate::Export) -> adw::NavigationPage {
     err.set_margin_start(8);
     err.set_margin_bottom(8);
     err.set_visible(false);
+    let el = err.last_child().and_downcast::<gtk::Label>().unwrap();
+    el.set_wrap(true);
+    el.set_max_width_chars(40);
+    el.set_natural_wrap_mode(gtk::NaturalWrapMode::None);
+    util::sentence_chip(&err);
+    let again = util::again_button();
+    err.append(&again);
     video.add_overlay(&err);
-    let (e2, el) = (err.clone(), err.last_child().and_downcast::<gtk::Label>().unwrap());
+    let (p2, e2) = (player.clone(), err.downgrade());
+    again.connect_clicked(move |_| {
+        if let Some(e2) = e2.upgrade() {
+            e2.set_visible(false);
+        }
+        p2.again();
+    });
+    let e2 = err.clone();
     player.on_error(move |m| {
-        el.set_text(&f("Playback error: {a0}", &[("a0", &m as &dyn std::fmt::Display)]));
+        el.set_text(&m.map_or(t("The video stopped.").to_string(), |m| f("Playback error: {a0}", &[("a0", &m as &dyn std::fmt::Display)])));
         e2.set_visible(true);
     });
     let pb = play.clone();

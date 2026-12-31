@@ -702,6 +702,23 @@ pub fn overlay_chip(text: &str, dot_class: Option<&str>, pulse: bool) -> gtk::Bo
     b
 }
 
+/// A chip whose text may be a sentence with a button beside it; tighter on a window of 360 px.
+pub fn sentence_chip(chip: &gtk::Box) {
+    chip.add_css_class("sentence");
+    chip.set_margin_end(8);
+    crate::ui::fit::when_sized(chip, |c, width| {
+        if width < 380 { c.add_css_class("narrow") } else { c.remove_css_class("narrow") }
+    });
+}
+
+/// "Try again" in a chip over video.
+pub fn again_button() -> gtk::Button {
+    let b = gtk::Button::with_label(t("Try again"));
+    b.set_css_classes(&["flat", "again"]);
+    b.set_valign(gtk::Align::Center);
+    b
+}
+
 /// A square control drawn over video (dark scrim, light icon).
 pub fn video_button(icon: &str, tooltip: &str) -> gtk::Button {
     let b = gtk::Button::from_icon_name(icon);

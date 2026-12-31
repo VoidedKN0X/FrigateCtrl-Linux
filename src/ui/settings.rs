@@ -307,6 +307,8 @@ fn ask_restore(changes: Vec<(&'static str, backup::V, backup::V)>) {
         }
         if let Some(w) = Window::current() {
             w.refresh_all();
+            // (This page showed the old choices until it was opened again.)
+            rebuild(&w);
         }
     });
 }
