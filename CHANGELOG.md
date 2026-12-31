@@ -4,6 +4,20 @@ What changed in each release of FrigateCtrl for Linux, newest first. Every relea
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.FrigateCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.36 (2026-12-31)
+
+**Fixed: films that got stuck on the Fairphone 6.** After a jump, the phone's video chip gets stuck with films of some sizes and formats, for example 640 x 352. The processor now reads those.
+
+**New: Try again.** When a recording or an export stops by itself, the picture says so, with a button that opens it again at the same place.
+
+**Fixed: Settings after reading a file.** The page went on showing the old choices until it was opened again; now it shows the new ones at once.
+
+**Fixed: the history on a narrow screen.** With larger text on a screen of 360 points, the page was a little wider than the screen and the camera's name was cut off.
+
+**Fixed: a rare crash.** FrigateCtrl could, rarely, close by itself while a window to save a file closed.
+
+Checked on a Fairphone 6 with a made-up server: exports of 640 x 352 and 1280 x 720 and a recording of 1280 x 720, each with jumps; an export made to stop for the test, with Try again and another jump; the update from the last version with a PIN, a wrong and the right PIN. On a PC with the phone's system: the same message in the history, settings to a file and back, every page in German and French on a screen of 360 points, and the pages at rest. Not tried: a real Frigate server, and a film that gets stuck by itself.
+
 ## v1.0.35 (2026-12-31)
 
 **Fixed: two panels with the phone on its side.** The switches of a camera and the choice of a profile were higher than the screen, and the last lines couldn't be reached. They now scroll, and the close button stays in sight. The panel with the profiles can also be dragged shut.

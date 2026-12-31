@@ -87,6 +87,16 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.36" date="2026-12-31">
+      <description>
+        <p>After a jump, the phone's video chip gets stuck with films of some sizes and formats, for example 640 x 352. The processor now reads those.</p>
+        <p>When a recording or an export stops by itself, the picture says so, with a button that opens it again at the same place.</p>
+        <p>The page went on showing the old choices until it was opened again; now it shows the new ones at once.</p>
+        <p>With larger text on a screen of 360 points, the page was a little wider than the screen and the camera's name was cut off.</p>
+        <p>FrigateCtrl could, rarely, close by itself while a window to save a file closed.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/FrigateCtrl-Linux/releases/tag/v1.0.36</url>
+    </release>
     <release version="1.0.35" date="2026-12-31">
       <description>
         <p>The switches of a camera and the choice of a profile were higher than the screen, and the last lines couldn't be reached. They now scroll, and the close button stays in sight. The panel with the profiles can also be dragged shut.</p>
