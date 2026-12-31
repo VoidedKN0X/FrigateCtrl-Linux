@@ -4,6 +4,14 @@ What changed in each release of FrigateCtrl for Linux, newest first. Every relea
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.FrigateCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.38 (2026-12-31)
+
+**A recording that stays stuck.** When the phone's video chip gives no picture for ten seconds, although the film is there, FrigateCtrl now says "The video stopped." "Try again" plays it with the processor instead of the video chip, and so does a jump to another place. A server that is slow to send the film doesn't count as stuck.
+
+**Fixed: "Try again" went away.** After a playback error on the timeline, a jump to another moment took the message and its button away while nothing played. They now stay until the recording plays again or you go to another hour, and "Try again" plays from the place you jumped to.
+
+Seen on a PC with the phone's system and a made-up server: a recording that couldn't be opened, a jump, and "Try again" once the server answered again; the same with a jump to another hour; a player that hangs, and a jump after it; every page in German and French on a screen of 360 points; the settings page at rest without processor time, and the camera list, which fetches new pictures, with at most 570 ms in 30 seconds. On a Fairphone 6: the update from 1.0.37 with a PIN, a wrong and the right PIN, three fresh starts, and made-up exports: with a playback error, with a server that stops sending for a while, and one that gets stuck. The stuck one was seen there with a test build only, because the released version already gives the films known to get stuck to the processor. Not tried: a real camera, a real Frigate server, and a stuck film in the released version.
+
 ## v1.0.37 (2026-12-31)
 
 **Fixed: the microphone could stay on after a talk.** Since version 1.0.0 the microphone could stay on after you ended a talk with a camera, until FrigateCtrl was closed, and the camera kept receiving the sound. Now both end when the talk ends: when you stop it, leave the page, open another app, or the app locks.
