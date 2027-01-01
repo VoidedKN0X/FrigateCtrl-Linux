@@ -4,6 +4,18 @@ What changed in each release of FrigateCtrl for Linux, newest first. Every relea
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.FrigateCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.39 (2027-01-01)
+
+**When the server fails while you watch a recording.** FrigateCtrl now says that the video stopped, with a button to try again, and keeps the place. Before, it went on with the next hour, as if this one had ended.
+
+**Connecting for the first time.** When the secure connection fails, the page says so in plain words and how to connect to a server without one.
+
+**Smaller things.** The title "Vous" no longer breaks in two with large text. In German, French and Dutch the zoom is written with a comma.
+
+**Settings saved for the first time are always kept.** Rarely, a file that was read at the very moment it was first saved counted as unreadable until the next start. That was found in a test, never seen in the app.
+
+Seen on a PC with the phone's system, with a made-up server: a server that fails halfway, an hour's end going on into the next one by itself; 14 pages in German and French on a screen of 360 points, also with larger text; starting with the app lock's file cut short, missing and damaged: FrigateCtrl stayed locked; 400 starts, half of them on one processor core and half of them with the app lock on. On a Fairphone 6: the update from the version before with a PIN, a wrong and the right PIN, and five locked starts. Not seen on the phone itself: recordings.
+
 ## v1.0.38 (2026-12-31)
 
 **A recording that stays stuck.** When the phone's video chip gives no picture for ten seconds, although the film is there, FrigateCtrl now says "The video stopped." "Try again" plays it with the processor instead of the video chip, and so does a jump to another place. A server that is slow to send the film doesn't count as stuck.

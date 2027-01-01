@@ -87,6 +87,9 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.39" date="2027-01-01">
+      <url type="details">https://github.com/VoidedKN0X/FrigateCtrl-Linux/releases/tag/v1.0.39</url>
+    </release>
     <release version="1.0.38" date="2026-12-31">
       <description>
         <p>After a playback error on the timeline, a jump to another moment took the message and its button away while nothing played. They now stay until the recording plays again or you go to another hour, and "Try again" plays from the place you jumped to.</p>
