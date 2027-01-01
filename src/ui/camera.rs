@@ -379,7 +379,7 @@ pub fn page(win: &Window, camera: &str) -> adw::NavigationPage {
     zoom.on_change(move |z| {
         let Some(s2) = s2.upgrade() else { return };
         s2.zoom_chip.set_visible(z > 1.01);
-        s2.zoom_chip.set_label(&f("{a0}× · reset", &[("a0", &format!("{z:.1}") as &dyn std::fmt::Display)]));
+        s2.zoom_chip.set_label(&f("{a0}× · reset", &[("a0", &util::fmt1(z as f64) as &dyn std::fmt::Display)]));
     });
     let z2 = zoom.clone();
     zoom_chip.connect_clicked(move |_| z2.reset());

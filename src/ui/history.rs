@@ -61,9 +61,19 @@ impl Window_ {
         }
         self.clips.last().map(|c| c.start + c.dur_ms as f64 / 1000.0).unwrap_or(0.0)
     }
+    /// The film's length.
+    fn length_ms(&self) -> i64 {
+        self.clips.iter().map(|c| c.dur_ms).sum()
+    }
     fn contains(&self, t0: f64) -> bool {
         !self.clips.is_empty() && t0 >= self.start as f64 && t0 < self.end as f64 - 1.0
     }
+}
+
+/// The film ended long before its end: the server no longer sent the next piece (GStreamer calls that an end too). Over a
+/// long window the lengths Frigate gives for the pieces may add up to something else than the film's own time.
+fn stopped_early(at_ms: i64, length_ms: i64) -> bool {
+    at_ms + (length_ms / 20).max(15_000) < length_ms
 }
 
 fn build_clips(segs: &[frigate::Segment], ws: f64, we: f64) -> Vec<Clip> {
@@ -603,7 +613,7 @@ pub fn page(win: &Window, camera: &str, start_at: Option<f64>) -> adw::Navigatio
     let zc = zoom_chip.clone();
     zoom.on_change(move |z| {
         zc.set_visible(z > 1.01);
-        zc.set_label(&f("{a0}× · reset", &[("a0", &format!("{z:.1}") as &dyn std::fmt::Display)]));
+        zc.set_label(&f("{a0}× · reset", &[("a0", &util::fmt1(z as f64) as &dyn std::fmt::Display)]));
     });
     // Landscape: buttons over the video.
     let land_buttons = util::hbox(4);
@@ -766,13 +776,13 @@ pub fn page(win: &Window, camera: &str, start_at: Option<f64>) -> adw::Navigatio
     tr2.set_margin_top(6);
     tr2.set_margin_bottom(10);
     let m30 = step_button("−30s", true);
-    let m01 = step_button("−0.1s", true);
+    let m01 = step_button(&format!("−{}s", util::fmt1(0.1)), true);
     let speed_button = gtk::Button::with_label("1×");
     speed_button.add_css_class("speed-button");
     if let Some(l) = speed_button.child().and_downcast::<gtk::Label>() {
         fits_the_row(&l);
     }
-    let p01 = step_button("+0.1s", true);
+    let p01 = step_button(&format!("+{}s", util::fmt1(0.1)), true);
     let p30 = step_button("+30s", true);
     for b in [&m30, &m01, &speed_button, &p01, &p30] {
         tr2.append(b);
@@ -909,8 +919,11 @@ pub fn page(win: &Window, camera: &str, start_at: Option<f64>) -> adw::Navigatio
     let w = Rc::downgrade(&h);
     player.on_eos(move || {
         if let Some(h) = w.upgrade() {
-            let end = h.window.borrow().as_ref().map(|w| w.end as f64).unwrap_or(0.0);
-            if end < util::now_f() - 30.0 {
+            let (end, length) = h.window.borrow().as_ref().map(|w| (w.end as f64, w.length_ms())).unwrap_or((0.0, 0));
+            if stopped_early(h.player.at(), length) {
+                h.set_loading(false);
+                h.player_error(None);
+            } else if end < util::now_f() - 30.0 {
                 h.seek(end + 0.05, true, false);
             } else {
                 h.player.pause();
@@ -1468,6 +1481,18 @@ mod tests {
 
     fn seg(start: f64, end: f64) -> frigate::Segment {
         frigate::Segment { start, end, motion: 0, duration: end - start }
+    }
+
+    #[test]
+    fn a_film_that_ends_halfway_is_a_fault() {
+        let all = window().length_ms();
+        assert_eq!(all, 30_000);
+        assert!(stopped_early(4_000, all));
+        assert!(!stopped_early(all - 300, all));
+        assert!(!stopped_early(0, 0));
+        // Up to 15 seconds, or a twentieth of a long film, are no break.
+        assert!(stopped_early(84_999, 100_000) && !stopped_early(85_000, 100_000));
+        assert!(stopped_early(3_419_999, 3_600_000) && !stopped_early(3_420_000, 3_600_000));
     }
 
     /// Recordings 100-110 s and 130-150 s, a gap between them, inside the window 100-160.

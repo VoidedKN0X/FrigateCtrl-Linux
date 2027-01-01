@@ -24,7 +24,7 @@ use crate::ui::{img, util};
 pub fn progress_label(p: &frigate::ExportProgress) -> String {
     match p {
         frigate::ExportProgress::Queued | frigate::ExportProgress::Unknown => t("Waiting to start").into(),
-        frigate::ExportProgress::Running(Some(fr)) => f("Being made · {a0} %", &[("a0", &((fr * 100.0) as i64) as &dyn std::fmt::Display)]),
+        frigate::ExportProgress::Running(Some(fr)) => f("Being made · {a0}\u{a0}%", &[("a0", &((fr * 100.0) as i64) as &dyn std::fmt::Display)]),
         frigate::ExportProgress::Running(None) => t("Being made").into(),
         frigate::ExportProgress::Ready => t("Ready").into(),
         frigate::ExportProgress::Failed(_) => t("Export failed").into(),
@@ -233,7 +233,7 @@ fn export_row(tab: &Rc<Tab>, e: &frigate::Export) -> gtk::Widget {
     let st = util::hbox(6);
     st.append(&util::dot(if e.in_progress { "accent-dot" } else { "inactive-dot" }));
     let text = match (dl, &progress) {
-        (Some(p), _) => f("Downloading · {a0} %", &[("a0", &((p * 100.0) as i64) as &dyn std::fmt::Display)]),
+        (Some(p), _) => f("Downloading · {a0}\u{a0}%", &[("a0", &((p * 100.0) as i64) as &dyn std::fmt::Display)]),
         (_, Some(p)) => progress_label(p),
         _ => t("Ready").to_string(),
     };
@@ -542,7 +542,7 @@ pub fn watch_bar(holder: &gtk::Box, id: String, _camera: String) {
         let (st2, pb3) = (st.clone(), pb2.clone());
         rt::spawn_local(async move {
             while let Ok(p) = prx.recv().await {
-                st2.set_text(&f("Downloading · {a0} %", &[("a0", &((p * 100.0) as i64) as &dyn std::fmt::Display)]));
+                st2.set_text(&f("Downloading · {a0}\u{a0}%", &[("a0", &((p * 100.0) as i64) as &dyn std::fmt::Display)]));
                 while let Some(c) = pb3.first_child() {
                     pb3.remove(&c);
                 }

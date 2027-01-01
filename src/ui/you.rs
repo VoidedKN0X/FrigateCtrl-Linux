@@ -109,7 +109,9 @@ pub fn page(win: &Window) -> adw::NavigationPage {
     let bar = util::BackBar::new("");
     bar.title.set_visible(false);
     bar.back.set_icon_name("window-close-symbolic");
-    bar.hb.set_title_widget(Some(&util::section_label(t("You"))));
+    let title = util::section_label(t("You"));
+    title.set_wrap(false); // (One word: with large text it broke in two.)
+    bar.hb.set_title_widget(Some(&title));
     let tv = adw::ToolbarView::new();
     tv.add_top_bar(&bar.hb);
     tv.set_content(Some(&util::scroll(&util::clamp(&col))));

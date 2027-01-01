@@ -71,7 +71,7 @@
 "Save": "Speichern",
 "Everyone": "Alle",
 "All plates": "Alle Kennzeichen",
-"{name}, {percent}%": "{name}, {percent} %",
+"{name}, {percent}%": "{name}, {percent} %",
 "Frigate recognises {name} from this picture. Delete it if it shows someone else or is unclear.": "Frigate erkennt {name} an diesem Bild. Lösche es, wenn es jemand anderen zeigt oder unscharf ist.",
 "Picture of {name}": "Bild von {name}",
 "Delete {name}?": "{name} löschen?",

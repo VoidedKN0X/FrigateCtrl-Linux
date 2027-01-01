@@ -389,7 +389,7 @@ fn attempt(s: &Rc<Setup>, base: String, pin: String, http_ok: bool, fallback: Op
                 } else if cert {
                     s2.show_error(t("Certificate not trusted. If Frigate uses its default self-signed certificate, turn on \"Allow self-signed certificate\"."));
                 } else if text.to_lowercase().contains("tls") || text.to_lowercase().contains("handshake") {
-                    s2.show_error(&f("Secure connection failed ({a0}). If your server only serves plain http (e.g. port 5000), type http:// in front of the address.", &[("a0", &text as &dyn std::fmt::Display)]));
+                    s2.show_error(t("Secure connection failed. If your server only serves plain http (e.g. port 5000), type http:// in front of the address."));
                 } else if let (Some(fb), true) = (fallback, api::is_no_https(&e)) {
                     http_prompt(&s2, fb, true);
                 } else {

@@ -310,6 +310,11 @@ impl Player {
         }
     }
 
+    /// Where it was last seen.
+    pub fn at(&self) -> i64 {
+        self.0.at.get()
+    }
+
     /// Whether it hangs; then a jump opens it again.
     pub fn hangs(&self) -> bool {
         self.0.hangs.get()

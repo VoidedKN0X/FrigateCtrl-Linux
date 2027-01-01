@@ -148,7 +148,7 @@ fn stat_row(label: &str, value: &str, warn: bool) -> gtk::Box {
 fn meter(label: &str, percent: Option<f64>, detail: Option<String>) -> Option<gtk::Box> {
     let p = percent?.clamp(0.0, 100.0);
     let b = util::vbox(6);
-    let v = util::lines(&detail.unwrap_or_else(|| format!("{} %", util::fmt1(p))), &["mono", "dim-label"]);
+    let v = util::lines(&detail.unwrap_or_else(|| format!("{}\u{a0}%", util::fmt1(p))), &["mono", "dim-label"]);
     b.append(&util::name_and_value(&util::lines(label, &["stat-name"]), &v, 76));
     let bar = gtk::LevelBar::for_interval(0.0, 100.0);
     bar.set_value(p);
