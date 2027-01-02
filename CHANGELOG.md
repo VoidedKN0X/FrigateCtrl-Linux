@@ -4,6 +4,12 @@ What changed in each release of FrigateCtrl for Linux, newest first. Every relea
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.FrigateCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.40 (2027-01-02)
+
+**Improved:** With the phone on its side and the keyboard open, the field you type in stays in sight in a few more cases.
+
+**Under the hood:** the libraries for the connection to the keyring are up to date. When a server sends FrigateCtrl on to another address, that address is no longer told where it came from.
+
 ## v1.0.39 (2027-01-01)
 
 **When the server fails while you watch a recording.** FrigateCtrl now says that the video stopped, with a button to try again, and keeps the place. Before, it went on with the next hour, as if this one had ended.

@@ -87,6 +87,12 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.40" date="2027-01-02">
+      <description>
+        <p>With the phone on its side and the keyboard open, the field you type in stays in sight in a few more cases.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/FrigateCtrl-Linux/releases/tag/v1.0.40</url>
+    </release>
     <release version="1.0.39" date="2027-01-01">
       <url type="details">https://github.com/VoidedKN0X/FrigateCtrl-Linux/releases/tag/v1.0.39</url>
     </release>
