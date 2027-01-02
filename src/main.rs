@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! FrigateCtrl for Linux phones: watch and review your Frigate NVR cameras, on GTK4/libadwaita.
 
+// (zbus 6.12 nests its types deeper than the compiler follows by default.)
+#![recursion_limit = "256"]
+
 mod plain;
 mod api;
 mod data;

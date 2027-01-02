@@ -102,7 +102,7 @@ pub fn api() -> &'static Api {
 
 /// ntfy and other hosts: normal checks, no cookie.
 pub fn other_client(https_only: bool) -> reqwest::Client {
-    reqwest::Client::builder().user_agent(USER_AGENT).https_only(https_only).connect_timeout(std::time::Duration::from_secs(20)).build().expect("http client")
+    reqwest::Client::builder().referer(false).user_agent(USER_AGENT).https_only(https_only).connect_timeout(std::time::Duration::from_secs(20)).build().expect("http client")
 }
 
 pub fn has_scheme(input: &str) -> bool {
@@ -212,7 +212,7 @@ impl Api {
 
     fn build_client(base: &str, pin: &str, changed: Arc<AtomicBool>, timeout: Option<u64>, changes: bool) -> Result<reqwest::Client> {
         let base_origin = origin(base);
-        let mut b = reqwest::Client::builder()
+        let mut b = reqwest::Client::builder().referer(false)
             .user_agent(USER_AGENT)
             .connect_timeout(std::time::Duration::from_secs(10))
             // Requests always start at the person's server: never follow one somewhere else.
